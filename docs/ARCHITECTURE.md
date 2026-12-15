@@ -1,0 +1,50 @@
+# Architecture: DragnCards Marvel Champions Plugin
+
+## 1. Purpose & Scope
+This project is a plugin for the DragnCards virtual tabletop platform enabling *Marvel Champions*. A Rust CLI (`dragncards-mc`) compiles raw card and deck metadata into TSV and JSON data artifacts consumed by the DragnCards engine; the Rust code does not execute during live gameplay.
+
+## 2. Repository Layout
+```text
+dragncards-mc-plugin/
+├── AGENTS.md                        # Repo-level agent rules and invariants
+├── Cargo.toml                       # Rust binary crate (`dragncards-mc`)
+├── Makefile                         # Fixture refresh (`cerebro`, `marvelcdb`) and `lint`
+├── .github/workflows/               # CI (`test.yml`) and tagged release (`release.yml`)
+├── docs/
+│   ├── ARCHITECTURE.md              # This system map & key constraints
+│   ├── SCENARIO_TRACKER.md          # Wave-by-wave scenario setup automation checklist
+│   └── specs/                       # Spec-driven feature & small specs
+├── src/
+│   ├── main.rs                      # Thin tokio entrypoint dispatching `clap` subcommands
+│   ├── cli.rs                       # `DragncardsMcCli` (`database`, `decks`)
+│   ├── cli/                         # Subcommand handlers (`common.rs`, `database.rs`, `decks.rs`)
+│   ├── cerebro.rs                   # Cerebro API client & offline fixture loader
+│   ├── marvelcdb.rs                 # MarvelCDB encounter card data loader
+│   ├── rules.rs                     # Card text regex/keyword parsers (`ScalingNumber`, `Icon`, modifiers)
+│   ├── dragncards/                  # Output models & deck builders (`database.rs`, `decks.rs`, leaders)
+│   └── local/                       # Local TSV card and TOML deck ingestion
+├── json/                            # DragnCards plugin definition, automation, and generated deck menus
+├── fixtures/
+│   ├── cerebro/                     # Offline Cerebro API snapshots (`cards.json`, `packs.json`, `sets.json`)
+│   ├── local/                       # Sample/local custom card & deck fixtures
+│   ├── post_load_action_list/       # Per-set `postLoadActionList` JSON hooks keyed by Cerebro set UUID
+│   └── *.json                       # Core hero & leader pre-built deck fixtures
+└── tokens/                          # Token image assets
+```
+
+## 3. Rust CLI & Data Pipeline (`src/`)
+- **`dragncards-mc database` ([database.rs](../src/cli/database.rs)):** Loads official cards via [common.rs](../src/cli/common.rs) from the Cerebro API (or `--offline` snapshots in `fixtures/cerebro/`) merged with optional `--local` TSV files (`src/local/`), transforms each card into `dragncards::database::Card`, optionally downloads card images, and writes `marvelcdb.tsv`.
+- **`dragncards-mc decks` ([decks.rs](../src/cli/decks.rs)):** Builds `json/preBuiltDecks.json` and `json/deckMenu.json` (both gitignored) for scenarios, modular sets, campaign sets, core-set hero decks, Civil War / Synthezoid Smackdown Leader decks, and Daredevil's Sense Deck (`playerNDeck2`), merging per-scenario setup hooks from `fixtures/post_load_action_list/<set-uuid>.json`.
+- **Rules & Keyword Extraction ([rules.rs](../src/rules.rs)):** Parses scaling values (`ScalingNumber`), encounter icons (`Icon`), keywords (`Permanent.`, `Starting.`, `Toughness`), identity HP modifiers, and hero/alter-ego/global hand-size modifiers.
+
+## 4. DragnCards Plugin Definition (`json/`)
+- **Core Game Definition:** `json/gameDefinition.json`, `json/groups.json`, `json/layouts.json`, `json/faceProperties.json`, `json/cardTypes.json`, `json/tokens.json`, `json/phases.json`, `json/steps.json`, and `json/hotkeys.json` define tabletop zones, card schemas, phases, and controls.
+- **Automation & Scripting Layer:**
+  - `json/functions.json`: Pure and coordinating DragnLang functions (e.g., `LOAD_MODE_CARDS`, `LOAD_MODE`, `DISCARD_UNTIL`, `TOGGLE_PLAYER_DECK_2`). Snapshotted into game state at room creation.
+  - `json/actionLists.json`: Named action lists looked up live from `gameDef` at runtime.
+  - `json/prompts.json`: Interactive player choice dialogs (e.g., scenario modular selection prompts).
+  - `json/automation.json`: Card-specific abilities (`Shift+A`), deck-load triggers (`starting`, `Sense Deck`), and generic hand-size/HP state triggers.
+
+## 5. CI & Release Flow
+- **Tests ([test.yml](../.github/workflows/test.yml)):** Runs `cargo test` on pushes and pull requests to `main`.
+- **Releases ([release.yml](../.github/workflows/release.yml)):** On `v*` tags, builds the release binary, runs `cargo run --release database` and `cargo run --release decks`, and packages `*.tsv` and `json/` into a GitHub Release tarball.
