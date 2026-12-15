@@ -520,7 +520,7 @@
     "LOAD_MODE_CARDS": {
       "args": [
         {
-          "$STANDARD": "Standard"
+          "$STANDARD": null
         },
         {
           "$EXPERT": null
@@ -529,12 +529,21 @@
       "code": [
         [
           [
-            "LOG",
-            "Loading Standard Cards: {{$STANDARD}}"
-          ],
-          [
-            "LOAD_CARDS",
-            "{{$STANDARD}} (Modular)"
+            "COND",
+            [
+              "DEFINED",
+              "$STANDARD"
+            ],
+            [
+              [
+                "LOG",
+                "Loading Standard Cards: {{$STANDARD}}"
+              ],
+              [
+                "LOAD_CARDS",
+                "{{$STANDARD}} (Modular)"
+              ]
+            ]
           ],
           [
             "COND",
@@ -543,8 +552,66 @@
               "$EXPERT"
             ],
             [
-              "LOAD_CARDS",
-              "{{$EXPERT}} (Modular)"
+              [
+                "LOG",
+                "Loading Expert Cards: {{$EXPERT}}"
+              ],
+              [
+                "LOAD_CARDS",
+                "{{$EXPERT}} (Modular)"
+              ]
+            ]
+          ]
+        ]
+      ]
+    },
+    "LOAD_MODE": {
+      "args": [
+        {
+          "$LOAD_STANDARD": true
+        }
+      ],
+      "code": [
+        [
+          "COND",
+          "$GAME.loadMode",
+          [
+            [
+              "VAR",
+              "$STANDARD_SET",
+              null
+            ],
+            [
+              "COND",
+              "$LOAD_STANDARD",
+              [
+                "UPDATE_VAR",
+                "$STANDARD_SET",
+                "$GAME.standardSet"
+              ]
+            ],
+            [
+              "VAR",
+              "$EXPERT_SET",
+              null
+            ],
+            [
+              "COND",
+              [
+                "EQUAL",
+                "$GAME.mode",
+                "expert"
+              ],
+              [
+                "UPDATE_VAR",
+                "$EXPERT_SET",
+                "$GAME.expertSet"
+              ]
+            ],
+            [
+              "LOAD_MODE_CARDS",
+              "$STANDARD_SET",
+              "$EXPERT_SET"
             ]
           ]
         ]

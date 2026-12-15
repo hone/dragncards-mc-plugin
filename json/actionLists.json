@@ -135,37 +135,6 @@
         "{{$ALIAS_N}} flipped the card to {{$ACTIVE_FACE.name}}."
       ]
     ],
-    "loadMode": [
-      [
-        "COND",
-        "$GAME.loadMode",
-        [
-          [
-            "VAR",
-            "$EXPERT_SET",
-            null
-          ],
-          [
-            "COND",
-            [
-              "EQUAL",
-              "$GAME.mode",
-              "expert"
-            ],
-            [
-              "UPDATE_VAR",
-              "$EXPERT_SET",
-              "$GAME.expertSet"
-            ]
-          ],
-          [
-            "LOAD_MODE_CARDS",
-            "$GAME.standardSet",
-            "$EXPERT_SET"
-          ]
-        ]
-      ]
-    ],
     "shuffleIntoDeck": [
       [
         "MOVE_CARD",

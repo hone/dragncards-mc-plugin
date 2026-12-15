@@ -26,6 +26,7 @@ const GIFT_SET_ID: Uuid = uuid!("d74ec8ab-05af-4fe3-9711-287535480a99");
 const INFINITY_GAUNTLET_SET_ID: Uuid = uuid!("b6628b5a-835d-498a-8405-d49f384190a4");
 const INVOCATION_SET_ID: Uuid = uuid!("ac654f5f-ec2c-4774-8732-a3e59ae5360d");
 const KANG_SET_ID: Uuid = uuid!("54791d56-2ea6-4d60-a6be-33a553e653f4");
+const KINGPIN_SET_ID: Uuid = uuid!("26f062ab-0a76-4399-86b0-4195bddeb0de");
 const LABOR_SET_ID: Uuid = uuid!("ab08506a-9eb2-4b32-ab65-e4768f751e34");
 const MARAUDERS_SET_ID: Uuid = uuid!("66832cbc-fa21-4e99-ab0d-71370a6f23c3");
 const RED_SKULL_SET_ID: Uuid = uuid!("ad4f06da-bdb0-4a17-a18b-c104e55fd903");
@@ -643,7 +644,7 @@ pub async fn execute(args: DecksArgs) {
             ]
             .contains(&deck.r#type)
             {
-                let mut post_load_action_list_vector = vec![json!(["ACTION_LIST", "loadMode"])];
+                let mut post_load_action_list_vector = vec![json!(["LOAD_MODE"])];
                 if local::models::deck::DeckType::Leader == deck.r#type {
                     post_load_action_list_vector.push(json!(["LOAD_LEADER_BY_MODE"]));
                 }
@@ -1027,7 +1028,11 @@ fn process_sets_by_packs(
                     post_load_action_list_vector.push(json!(["LOAD_LEADER_RECOMMENDS", set.name]));
                 }
                 if has_villain_or_leader {
-                    post_load_action_list_vector.push(json!(["ACTION_LIST", "loadMode"]));
+                    if set.id == KINGPIN_SET_ID {
+                        post_load_action_list_vector.push(json!(["LOAD_MODE", false]));
+                    } else {
+                        post_load_action_list_vector.push(json!(["LOAD_MODE"]));
+                    }
                 }
                 if SetType::Leader == set.r#type {
                     post_load_action_list_vector.push(json!(["LOAD_LEADER_BY_MODE"]));
