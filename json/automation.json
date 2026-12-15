@@ -4714,6 +4714,131 @@
             ]
           ]
         }
+      },
+      "23917dec-56af-5138-b518-cf8c4b455863": {
+        "ability": {
+          "B": [
+            [
+              "MOJO_REVEAL_GENRE",
+              true
+            ]
+          ]
+        }
+      },
+      "e332aeb7-7678-51ed-b9b5-41416302dd5f": {
+        "ability": {
+          "B": [
+            [
+              "VAR",
+              "$REMAINING_SHOWS",
+              [
+                "FILTER_CARDS",
+                "$CARD",
+                [
+                  "AND",
+                  [
+                    "EQUAL",
+                    "$CARD.groupId",
+                    "sharedOutOfPlay"
+                  ],
+                  [
+                    "EQUAL",
+                    "$CARD.sides.A.type",
+                    "Environment"
+                  ],
+                  [
+                    "IN_STRING",
+                    "$CARD.sides.A.traits",
+                    "Show"
+                  ]
+                ]
+              ]
+            ],
+            [
+              "COND",
+              [
+                "GREATER_THAN",
+                [
+                  "LENGTH",
+                  "$REMAINING_SHOWS"
+                ],
+                0
+              ],
+              [
+                [
+                  "MOJO_REVEAL_GENRE",
+                  false
+                ],
+                [
+                  "VAR",
+                  "$FP",
+                  "$GAME.firstPlayer"
+                ],
+                [
+                  "DEAL_ENCOUNTER_CARD",
+                  false,
+                  "sharedEncounterDeck",
+                  "$FP"
+                ],
+                [
+                  "DEAL_ENCOUNTER_CARD",
+                  false,
+                  "sharedEncounterDeck",
+                  "$FP"
+                ],
+                [
+                  "SET",
+                  "/cardById/$THIS_ID/currentSide",
+                  "A"
+                ],
+                [
+                  "LOG",
+                  "Wheel of Genres: Dealt 2 facedown encounter cards to {{$GAME.playerInfo.$FP.alias}} and flipped to Spinning."
+                ]
+              ],
+              true,
+              [
+                [
+                  "LOG",
+                  "Wheel of Genres: No set-aside Show environments remaining in Out of Play."
+                ]
+              ]
+            ]
+          ]
+        }
+      },
+      "b1068545-f178-5296-b350-0a06a88b0414": {
+        "ability": {
+          "A": [
+            [
+              "MOJO_END_TURN_MILL",
+              "$THIS.currentFace.stage",
+              "$PLAYER_N"
+            ]
+          ]
+        }
+      },
+      "f63e8628-118e-5a57-a1f6-8645442b6e25": {
+        "ability": {
+          "A": [
+            [
+              "MOJO_END_TURN_MILL",
+              "$THIS.currentFace.stage",
+              "$PLAYER_N"
+            ]
+          ]
+        }
+      },
+      "4ff906aa-0913-5576-b2ac-fb6514796f58": {
+        "ability": {
+          "A": [
+            [
+              "MOJO_END_TURN_MILL",
+              "$THIS.currentFace.stage",
+              "$PLAYER_N"
+            ]
+          ]
+        }
       }
     }
   }

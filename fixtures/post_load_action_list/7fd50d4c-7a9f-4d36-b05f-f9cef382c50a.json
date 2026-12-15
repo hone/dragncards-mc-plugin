@@ -18,5 +18,6 @@
         ]
       ]]
     ]
-  ]
+  ],
+  ["PROMPT", "$PLAYER_N", "mojoSetupModularChoice", "$PLAYER_N"]
 ]
