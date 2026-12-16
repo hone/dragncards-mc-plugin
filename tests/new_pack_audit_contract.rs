@@ -1,7 +1,7 @@
 use dragncards_mc::{
     audit::{
-        resolve_packs, run_audit, AuditError, AuditOptions, AuditReport, AuditRule, MatchedPack,
-        PackCardSummary,
+        resolve_packs, run_audit, AuditError, AuditOptions, AuditOverride, AuditOverrides,
+        AuditReport, AuditRule, MatchedPack, PackCardSummary, PreBuiltDeckIndex,
     },
     cerebro::{self, Card as CerebroCard, Pack, PackNumber, PackType, Printing, Set, SetType},
     dragncards::database::{uuid, CardBack},
@@ -105,9 +105,9 @@ fn make_mcdb_card(code: &str, name: &str) -> MarvelcdbCard {
     }
 }
 
-// Checks INV-1: Rule A flags unparsed identity hand-size or hit-point modifiers unless allowlisted, while parsed modifiers and allowlisted exceptions pass cleanly.
+// Checks INV-1: modifier-coverage exhaustively flags unparsed identity hand-size or hit-point modifiers without overrides, and suppresses only entries listed in AuditOverrides.
 #[test]
-fn inv1_rule_a_modifier_coverage_and_allowlist() {
+fn inv1_modifier_coverage_and_toml_overrides() {
     let pack = make_pack("99", "Test Pack");
     let set_id = test_uuid("set-99");
     let set = make_set(set_id, "Test Hero", SetType::Hero, pack.id);
@@ -155,10 +155,56 @@ fn inv1_rule_a_modifier_coverage_and_allowlist() {
         ),
     ];
 
-    let report = run_audit(&[pack], &[set], &cards, &[], &AuditOptions::default())
-        .expect("audit should succeed");
+    // Without overrides, 01025 and 01029A are flagged exhaustively alongside 99002 and 99003.
+    let raw_report = run_audit(
+        std::slice::from_ref(&pack),
+        std::slice::from_ref(&set),
+        &cards,
+        &[],
+        &AuditOptions::default(),
+    )
+    .expect("audit without overrides should succeed");
+    let raw_subjects: Vec<&str> = raw_report
+        .findings
+        .iter()
+        .filter(|f| f.rule == AuditRule::ModifierCoverage)
+        .map(|f| f.subject_id.as_str())
+        .collect();
+    assert!(raw_subjects.contains(&"01025"));
+    assert!(raw_subjects.contains(&"01029A"));
+    assert!(raw_subjects.contains(&"99002"));
+    assert!(raw_subjects.contains(&"99003"));
+    assert!(!raw_subjects.contains(&"99001"));
 
-    let mod_findings: Vec<&str> = report
+    // With TOML overrides, 01025 and 01029A are suppressed while genuine gaps remain flagged.
+    let overrides = AuditOverrides::from_toml(
+        r#"
+        [[override]]
+        check = "modifier-coverage"
+        subject = "01025"
+        reason = "Draws to printed hand size."
+
+        [[override]]
+        check = "modifier-coverage"
+        subject = "01029A"
+        reason = "Dynamic Tech scaling."
+        "#,
+    )
+    .expect("valid overrides TOML");
+
+    let filtered_report = run_audit(
+        &[pack],
+        &[set],
+        &cards,
+        &[],
+        &AuditOptions {
+            overrides,
+            ..AuditOptions::default()
+        },
+    )
+    .expect("audit with overrides should succeed");
+
+    let mod_findings: Vec<&str> = filtered_report
         .findings
         .iter()
         .filter(|f| f.rule == AuditRule::ModifierCoverage)
@@ -172,15 +218,14 @@ fn inv1_rule_a_modifier_coverage_and_allowlist() {
     assert!(!mod_findings.contains(&"01029A"));
 }
 
-// Checks INV-2: Rule B catches same-card duplicate database_id printings, >2-card collisions, and unpaired single-sided MultiSided cards without flagging true A/B pairs or allowlisted multi-art cards.
+// Checks INV-2: lettered-id-card-back catches same-card duplicate database_id printings, >2-card collisions, and unpaired single-sided MultiSided cards without flagging true A/B pairs or allowlisted multi-art cards.
 #[test]
-fn inv2_rule_b_lettered_id_collisions_and_unpaired_multisided() {
+fn inv2_lettered_id_collisions_and_unpaired_multisided() {
     let pack = make_pack("99", "Lettered Pack");
     let set_id = test_uuid("set-99-b");
     let set = make_set(set_id, "Lettered Set", SetType::Hero, pack.id);
 
     let cards = vec![
-        // Single CerebroCard with two unique-art printings colliding on database_id and resolving to MultiSided
         make_card(
             "99012A",
             "Dual Art Weapon",
@@ -192,7 +237,6 @@ fn inv2_rule_b_lettered_id_collisions_and_unpaired_multisided() {
                 make_printing("99012B", pack.id, "12B", Some(set_id), true),
             ],
         ),
-        // Three distinct CerebroCards sharing the truncated database_id
         make_card(
             "99020A",
             "Triplet Card",
@@ -217,7 +261,6 @@ fn inv2_rule_b_lettered_id_collisions_and_unpaired_multisided() {
             None,
             vec![make_printing("99020C", pack.id, "20C", Some(set_id), false)],
         ),
-        // Legitimate double-sided A/B pair
         make_card(
             "99030A",
             "Basic Form Upgrade",
@@ -234,7 +277,6 @@ fn inv2_rule_b_lettered_id_collisions_and_unpaired_multisided() {
             None,
             vec![make_printing("99030B", pack.id, "30B", Some(set_id), false)],
         ),
-        // Properly allowlisted in database.rs (Firecracker)
         make_card(
             "47007A",
             "Firecracker",
@@ -264,35 +306,27 @@ fn inv2_rule_b_lettered_id_collisions_and_unpaired_multisided() {
     let report = run_audit(&[pack], &[set], &cards, &[], &AuditOptions::default())
         .expect("audit should succeed");
 
-    let rule_b_subjects: Vec<&str> = report
+    let subjects: Vec<&str> = report
         .findings
         .iter()
         .filter(|f| f.rule == AuditRule::LetteredIdAndCardBack)
         .map(|f| f.subject_id.as_str())
         .collect();
 
-    assert!(
-        rule_b_subjects
-            .iter()
-            .any(|id| *id == "99012A" || *id == "99012B"),
-        "expected Rule B finding for 99012A/99012B, got {rule_b_subjects:?}"
-    );
-    assert!(
-        rule_b_subjects
-            .iter()
-            .any(|id| *id == "99020A" || *id == "99020B" || *id == "99020C"),
-        "expected Rule B finding for 99020A/B/C, got {rule_b_subjects:?}"
-    );
-    assert!(!rule_b_subjects.contains(&"99030A"));
-    assert!(!rule_b_subjects.contains(&"99030B"));
-    assert!(!rule_b_subjects.contains(&"47007A"));
-    assert!(!rule_b_subjects.contains(&"47007B"));
-    assert!(!rule_b_subjects.contains(&"47007C"));
+    assert!(subjects.iter().any(|id| *id == "99012A" || *id == "99012B"));
+    assert!(subjects
+        .iter()
+        .any(|id| *id == "99020A" || *id == "99020B" || *id == "99020C"));
+    assert!(!subjects.contains(&"99030A"));
+    assert!(!subjects.contains(&"99030B"));
+    assert!(!subjects.contains(&"47007A"));
+    assert!(!subjects.contains(&"47007B"));
+    assert!(!subjects.contains(&"47007C"));
 }
 
-// Checks INV-3: Rule C flags missing marvelcdb_id entries only for official packs that already have at least one card in marvelcdb_cards.
+// Checks INV-3: marvelcdb-parity flags missing marvelcdb_id entries only for official packs that already have at least one card in marvelcdb_cards.
 #[test]
-fn inv3_rule_c_marvelcdb_parity() {
+fn inv3_marvelcdb_parity() {
     let pack_indexed = make_pack("99", "Indexed Pack");
     let pack_unindexed = make_pack("98", "Unindexed Pack");
     let set_99 = test_uuid("set-99-c");
@@ -359,46 +393,46 @@ fn inv3_rule_c_marvelcdb_parity() {
     )
     .expect("audit should succeed");
 
-    let rule_c_subjects: Vec<&str> = report
+    let subjects: Vec<&str> = report
         .findings
         .iter()
         .filter(|f| f.rule == AuditRule::MarvelcdbParity)
         .map(|f| f.subject_id.as_str())
         .collect();
 
-    assert_eq!(rule_c_subjects, vec!["99002"]);
+    assert_eq!(subjects, vec!["99002"]);
 }
 
-// Checks INV-4: Rule D flags unhandled Linked (...) cards and unhandled Supplementary/Special sets while allowing registered handled sets and cards.
+// Checks INV-4: linked-or-special-set derives handled sets/cards directly from PreBuiltDeckIndex (preBuiltDecks.json) and flags empty/missing sets and unbuilt Linked (...) cards.
 #[test]
-fn inv4_rule_d_linked_cards_and_special_sets() {
+fn inv4_linked_cards_and_special_sets_from_pre_built_decks() {
     let pack = make_pack("99", "Special Set Pack");
-    let unhandled_supp_id = test_uuid("unhandled-supp");
-    let unhandled_special_id = test_uuid("unhandled-special");
-    let sense_deck_id = Uuid::parse_str("e7d39e32-d4f9-4d0d-918f-bc0fbde3944d").unwrap();
+    let unbuilt_supp_id = test_uuid("unbuilt-supp");
+    let empty_special_id = test_uuid("empty-special");
+    let populated_supp_id = test_uuid("populated-supp");
     let normal_set_id = test_uuid("normal-set");
 
     let sets = vec![
         make_set(
-            unhandled_supp_id,
-            "Unhandled Deck",
+            unbuilt_supp_id,
+            "Missing Deck",
             SetType::Supplementary,
             pack.id,
         ),
+        make_set(empty_special_id, "Empty Special", SetType::Special, pack.id),
         make_set(
-            unhandled_special_id,
-            "Unhandled Special",
-            SetType::Special,
+            populated_supp_id,
+            "Sense Deck",
+            SetType::Supplementary,
             pack.id,
         ),
-        make_set(sense_deck_id, "Sense Deck", SetType::Supplementary, pack.id),
         make_set(normal_set_id, "Normal Set", SetType::Hero, pack.id),
     ];
 
     let cards = vec![
         make_card(
             "99040",
-            "Unhandled Linked Trap",
+            "Missing Linked Trap",
             CardType::Treachery,
             Classification::Basic,
             Some("Linked (Master Card)."),
@@ -426,21 +460,43 @@ fn inv4_rule_d_linked_cards_and_special_sets() {
         ),
     ];
 
-    let report = run_audit(&[pack], &sets, &cards, &[], &AuditOptions::default())
-        .expect("audit should succeed");
+    let built_card_uuid = uuid("43034");
+    let sense_card_uuid = uuid("60038");
+    let pre_built_decks = PreBuiltDeckIndex::from_pre_built_decks_json(&format!(
+        r#"{{
+            "preBuiltDecks": {{
+                "Sense Deck (Supplementary)": {{ "cards": [{{ "databaseId": "{sense_card_uuid}" }}] }},
+                "Empty Special (Special)": {{ "cards": [] }},
+                "Specialized Training [specialist bundle]": {{ "cards": [{{ "databaseId": "{built_card_uuid}" }}] }}
+            }}
+        }}"#
+    ))
+    .expect("valid preBuiltDecks JSON");
 
-    let rule_d_names: Vec<&str> = report
+    let report = run_audit(
+        &[pack],
+        &sets,
+        &cards,
+        &[],
+        &AuditOptions {
+            pre_built_decks,
+            ..AuditOptions::default()
+        },
+    )
+    .expect("audit should succeed");
+
+    let flagged_names: Vec<&str> = report
         .findings
         .iter()
         .filter(|f| f.rule == AuditRule::LinkedOrSpecialSet)
         .map(|f| f.subject_name.as_str())
         .collect();
 
-    assert!(rule_d_names.contains(&"Unhandled Deck"));
-    assert!(rule_d_names.contains(&"Unhandled Special"));
-    assert!(rule_d_names.contains(&"Unhandled Linked Trap"));
-    assert!(!rule_d_names.contains(&"Sense Deck"));
-    assert!(!rule_d_names.contains(&"Combat Specialist"));
+    assert!(flagged_names.contains(&"Missing Deck"));
+    assert!(flagged_names.contains(&"Empty Special"));
+    assert!(flagged_names.contains(&"Missing Linked Trap"));
+    assert!(!flagged_names.contains(&"Sense Deck"));
+    assert!(!flagged_names.contains(&"Combat Specialist"));
 }
 
 // Checks INV-5: resolve_packs resolves UUID, pack number, exact name, and unique substring with errors on missing/ambiguous queries, and include_cards populates deterministic PackCardSummary dumps.
@@ -495,6 +551,7 @@ fn inv5_pack_query_resolution_and_cards_dump() {
         &AuditOptions {
             pack_query: Some("63".to_string()),
             include_cards: true,
+            ..AuditOptions::default()
         },
     )
     .expect("audit with include_cards should succeed");
@@ -525,6 +582,9 @@ fn inv5_pack_query_resolution_and_cards_dump() {
 fn inv6_send_sync_and_deterministic_purity() {
     fn assert_send_sync<T: Send + Sync>() {}
     assert_send_sync::<AuditRule>();
+    assert_send_sync::<AuditOverride>();
+    assert_send_sync::<AuditOverrides>();
+    assert_send_sync::<PreBuiltDeckIndex>();
     assert_send_sync::<dragncards_mc::audit::AuditFinding>();
     assert_send_sync::<MatchedPack>();
     assert_send_sync::<PackCardSummary>();
@@ -556,6 +616,7 @@ fn inv6_send_sync_and_deterministic_purity() {
     let opts = AuditOptions {
         pack_query: Some("99".to_string()),
         include_cards: true,
+        ..AuditOptions::default()
     };
 
     let first = run_audit(std::slice::from_ref(&pack), &sets, &cards, &[], &opts).unwrap();
@@ -564,13 +625,22 @@ fn inv6_send_sync_and_deterministic_purity() {
     assert_eq!(first.format_text(true), second.format_text(true));
 }
 
-// Checks INV-7: Offline corpus audit reports pack 64 (Iron Fist) clean and surfaces expected pending gaps on pack 63 (Elektra).
+// Checks INV-7: Offline corpus audit reports pack 64 (Iron Fist) clean and surfaces expected pending gaps on pack 63 (Elektra) using committed overrides and generated preBuiltDecks.json.
 #[test]
 fn inv7_offline_corpus_iron_fist_clean_and_elektra_gaps() {
     let packs = tokio_test::block_on(cerebro::get_packs(Some(true))).unwrap();
     let sets = tokio_test::block_on(cerebro::get_sets(Some(true))).unwrap();
     let cards = tokio_test::block_on(cerebro::get_cards(Some(true))).unwrap();
     let mcdb = tokio_test::block_on(marvelcdb::get_cards(Some(true))).unwrap();
+    let overrides = AuditOverrides::from_toml(
+        &fs::read_to_string("fixtures/audit_overrides.toml")
+            .expect("fixtures/audit_overrides.toml must exist"),
+    )
+    .expect("fixtures/audit_overrides.toml must parse");
+    let pre_built_decks = PreBuiltDeckIndex::from_pre_built_decks_json(
+        &fs::read_to_string("json/preBuiltDecks.json").expect("json/preBuiltDecks.json must exist"),
+    )
+    .expect("json/preBuiltDecks.json must parse");
 
     let iron_fist = run_audit(
         &packs,
@@ -580,6 +650,8 @@ fn inv7_offline_corpus_iron_fist_clean_and_elektra_gaps() {
         &AuditOptions {
             pack_query: Some("64".to_string()),
             include_cards: true,
+            overrides: overrides.clone(),
+            pre_built_decks: pre_built_decks.clone(),
         },
     )
     .expect("Iron Fist audit should succeed");
@@ -605,6 +677,8 @@ fn inv7_offline_corpus_iron_fist_clean_and_elektra_gaps() {
         &AuditOptions {
             pack_query: Some("63".to_string()),
             include_cards: true,
+            overrides,
+            pre_built_decks,
         },
     )
     .expect("Elektra audit should succeed");
@@ -631,12 +705,12 @@ fn inv7_offline_corpus_iron_fist_clean_and_elektra_gaps() {
                 .findings
                 .iter()
                 .any(|f| f.rule == AuditRule::LinkedOrSpecialSet && f.subject_id == linked_id),
-            "expected Rule D finding for Double-Cross linked card {linked_id}"
+            "expected linked-or-special-set finding for Double-Cross linked card {linked_id}"
         );
     }
 }
 
-// Checks INV-8: Repo-local .agents/skills/pack-intake/SKILL.md defines valid YAML frontmatter, audit CLI command, 4-bucket triage table, and DragnLang primitives.
+// Checks INV-8: Repo-local .agents/skills/pack-intake/SKILL.md defines valid YAML frontmatter, audit CLI command, overrides file, descriptive check names, 4-bucket triage table, and DragnLang primitives.
 #[test]
 fn inv8_pack_intake_skill_contract() {
     let content = fs::read_to_string(".agents/skills/pack-intake/SKILL.md")
@@ -653,6 +727,18 @@ fn inv8_pack_intake_skill_contract() {
     assert!(frontmatter.contains("description:"));
 
     assert!(content.contains("cargo run -- audit --offline --pack"));
+    assert!(content.contains("fixtures/audit_overrides.toml"));
+    for check_name in [
+        "modifier-coverage",
+        "lettered-id-card-back",
+        "marvelcdb-parity",
+        "linked-or-special-set",
+    ] {
+        assert!(
+            content.contains(check_name),
+            "SKILL.md missing descriptive check name: {check_name}"
+        );
+    }
     for bucket in [
         "Pipeline / Data Must-Haves",
         "Setup & Lifecycle Triggers",

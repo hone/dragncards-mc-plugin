@@ -1,124 +1,17 @@
 use crate::{
     cerebro::{Card as CerebroCard, Pack, Printing, Set, SetType},
-    cli::decks::{
-        ANOLE_CARD_ID, BLING_CARD_ID, COMBAT_SPECIALIST_CARD_ID, DEFENSE_SPECIALIST_CARD_ID,
-        FRONT_LINE_SPECIALIST_CARD_ID, GIFT_SET_ID, INDRA_CARD_ID, INVOCATION_SET_ID, LABOR_SET_ID,
-        SENSE_DECK_SET_ID, SURGE_CARD_ID, SURVEILLANCE_SPECIALIST_CARD_ID, WEATHER_SET_ID,
-    },
     dragncards::database::{Card as DragnCard, CardBack},
     marvelcdb,
 };
 use lazy_static::lazy_static;
 use regex::Regex;
+use serde::Deserialize;
+use serde_json::Value;
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
     fmt,
 };
-use uuid::{uuid, Uuid};
-
-/// Intentional Rule A exclusions where card text mentions hand size or hit points without defining a static identity modifier.
-const MODIFIER_ALLOWLIST: &[(&str, &str)] = &[
-    (
-        "01025",
-        "Split Personality: draws up to printed hand size, not a modifier",
-    ),
-    (
-        "01029A",
-        "Iron Man: dynamic Tech count hand size, handled by gameRules.ironManTechHandSize",
-    ),
-    (
-        "12033",
-        "Assess the Situation: temporary +1 hand size until end of phase",
-    ),
-    (
-        "16174",
-        "Grand Strategy: draws up to maximum hand size, not a modifier",
-    ),
-    (
-        "17010",
-        "Star-Lord's Helmet: dynamic facedown encounter count, handled by gameRules.starLordHelmetHandSize",
-    ),
-    (
-        "26001B",
-        "Vision: conditional Intangible mass form hand size, handled on 26002A in rules.rs",
-    ),
-    (
-        "27008",
-        "Ticket to the Multiverse: draws up to hand size, not a modifier",
-    ),
-    (
-        "27093",
-        "Fearmonger: draws up to hand size, not a modifier",
-    ),
-    (
-        "28007",
-        "Connection to the Worldmind: does not count toward hand size, not a static modifier",
-    ),
-    (
-        "40178",
-        "Psychic Override: draws up to hand size, not a modifier",
-    ),
-];
-
-/// Supplementary and Special Cerebro sets already wired in `decks.rs` / `automation.json`.
-const HANDLED_SPECIAL_SET_IDS: &[(Uuid, &str)] = &[
-    (
-        uuid!("e98cf9ef-7a24-4f3f-9c7d-46f5d9638d01"),
-        "Dark Protégé (Special Set, handled in 003-shadowland)",
-    ),
-    (
-        uuid!("31602d0c-f670-46a3-b063-5887258f0fe5"),
-        "Frostbite (Supplementary Set)",
-    ),
-    (GIFT_SET_ID, "Gift Deck (Supplementary Set)"),
-    (INVOCATION_SET_ID, "Invocation (Supplementary Set)"),
-    (LABOR_SET_ID, "Labor Deck (Supplementary Set)"),
-    (SENSE_DECK_SET_ID, "Sense Deck (Supplementary Set)"),
-    (WEATHER_SET_ID, "Weather Deck (Supplementary Set)"),
-];
-
-/// `Linked (...)` cards already handled by pre-built bundles or scenario/campaign setup.
-const HANDLED_LINKED_CARD_IDS: &[(&str, &str)] = &[
-    (
-        COMBAT_SPECIALIST_CARD_ID,
-        "Combat Specialist (Specialized Training bundle)",
-    ),
-    (
-        DEFENSE_SPECIALIST_CARD_ID,
-        "Defense Specialist (Specialized Training bundle)",
-    ),
-    (
-        FRONT_LINE_SPECIALIST_CARD_ID,
-        "Front Line Specialist (Specialized Training bundle)",
-    ),
-    (
-        SURVEILLANCE_SPECIALIST_CARD_ID,
-        "Surveillance Specialist (Specialized Training bundle)",
-    ),
-    (SURGE_CARD_ID, "Surge (New Recruits bundle)"),
-    (ANOLE_CARD_ID, "Anole (New Recruits bundle)"),
-    (BLING_CARD_ID, "Bling! (New Recruits bundle)"),
-    (INDRA_CARD_ID, "Indra (New Recruits bundle)"),
-    ("51036", "Redemption (Show of Empathy)"),
-    (
-        "53034",
-        "Captain America's Shield (Captain America upgrade)",
-    ),
-    ("55063", "Absorbing Man (Thunderbolts)"),
-    ("55064", "Titania (Thunderbolts)"),
-    ("55065", "Whirlwind (Thunderbolts)"),
-    ("55066", "Zzzax (Thunderbolts)"),
-    ("65018", "Art of the Kill (Dark Protégé)"),
-    ("65019", "Krahllak's Blessing (Dark Protégé)"),
-    ("65020", "Archpriestess (Dark Protégé)"),
-    ("65021", "Gorgon (Dark Protégé)"),
-    ("65022", "Lady Bullseye (Dark Protégé)"),
-    ("65023", "White Tiger (Dark Protégé)"),
-    ("65024", "Rite of Offering (Dark Protégé)"),
-    ("65025", "Shadowy Plot (Dark Protégé)"),
-    ("65026", "Darkness Within (Dark Protégé)"),
-    ("65027", "Embraced by Darkness (Dark Protégé)"),
-];
+use uuid::Uuid;
 
 lazy_static! {
     static ref HAND_SIZE_MENTION_RE: Regex = Regex::new(r"(?i)hand\s+size").unwrap();
@@ -128,34 +21,132 @@ lazy_static! {
     .unwrap();
 }
 
-/// Deterministic ingestion audit rules evaluated over official Cerebro and MarvelCDB data.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+/// Deterministic ingestion audit checks evaluated over official Cerebro, MarvelCDB, and compiled plugin data.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[serde(rename_all = "kebab-case")]
 pub enum AuditRule {
-    /// Rule A: Identity hand-size or hit-point modifier text that parsed to `None`.
+    /// Identity hand-size or hit-point modifier text that parsed to `None`.
     ModifierCoverage,
-    /// Rule B: Duplicate `database_id` across distinct printings or unpaired single-sided `MultiSided` cards.
+    /// Duplicate `database_id` across distinct printings or unpaired single-sided `MultiSided` cards.
     LetteredIdAndCardBack,
-    /// Rule C: Missing MarvelCDB parity entry for a pack already present in MarvelCDB.
+    /// Missing MarvelCDB parity entry for a pack already present in MarvelCDB.
     MarvelcdbParity,
-    /// Rule D: Unhandled `Linked (...)` card rules or `Supplementary` / `Special` sets.
+    /// Unbuilt `Supplementary` / `Special` sets or `Linked (...)` cards absent from `preBuiltDecks.json`.
     LinkedOrSpecialSet,
 }
 
 impl fmt::Display for AuditRule {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            AuditRule::ModifierCoverage => write!(f, "Rule A (Modifier Coverage)"),
-            AuditRule::LetteredIdAndCardBack => write!(f, "Rule B (Lettered ID / CardBack)"),
-            AuditRule::MarvelcdbParity => write!(f, "Rule C (MarvelCDB Parity)"),
-            AuditRule::LinkedOrSpecialSet => write!(f, "Rule D (Linked Card / Special Set)"),
+            AuditRule::ModifierCoverage => f.write_str("modifier-coverage"),
+            AuditRule::LetteredIdAndCardBack => f.write_str("lettered-id-card-back"),
+            AuditRule::MarvelcdbParity => f.write_str("marvelcdb-parity"),
+            AuditRule::LinkedOrSpecialSet => f.write_str("linked-or-special-set"),
         }
+    }
+}
+
+/// A single reviewed suppression entry loaded from `fixtures/audit_overrides.toml`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct AuditOverride {
+    /// Check whose finding should be suppressed.
+    pub check: AuditRule,
+    /// Card `Id`, printing `ArtificialId`, or set `Uuid` matching the finding's subject.
+    pub subject: String,
+    /// Human explanation justifying why this finding is not affected or intentionally skipped.
+    pub reason: String,
+}
+
+/// Collection of reviewed audit overrides parsed from TOML.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+pub struct AuditOverrides {
+    /// Configured `[[override]]` entries.
+    #[serde(default, rename = "override")]
+    pub overrides: Vec<AuditOverride>,
+}
+
+impl AuditOverrides {
+    /// Parses overrides from a TOML document (empty document yields zero overrides).
+    pub fn from_toml(input: &str) -> Result<Self, AuditError> {
+        toml::from_str(input).map_err(|err| AuditError::InvalidOverrides(err.to_string()))
+    }
+
+    /// Returns `true` if `check` has a configured override for `subject`.
+    pub fn is_overridden(&self, check: AuditRule, subject: &str) -> bool {
+        self.overrides
+            .iter()
+            .any(|entry| entry.check == check && entry.subject == subject)
+    }
+}
+
+/// Index of generated pre-built decks and compiled card `databaseId`s derived from `json/preBuiltDecks.json`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PreBuiltDeckIndex {
+    /// Number of cards inside each deck key in `preBuiltDecks`.
+    pub deck_card_counts: HashMap<String, usize>,
+    /// Set of all card `databaseId` UUIDs appearing in any pre-built deck.
+    pub card_database_ids: HashSet<Uuid>,
+}
+
+impl PreBuiltDeckIndex {
+    /// Builds a `PreBuiltDeckIndex` from the contents of `json/preBuiltDecks.json`.
+    pub fn from_pre_built_decks_json(input: &str) -> Result<Self, AuditError> {
+        let root: Value = serde_json::from_str(input)
+            .map_err(|err| AuditError::InvalidPreBuiltDecks(err.to_string()))?;
+        let decks = root
+            .get("preBuiltDecks")
+            .and_then(Value::as_object)
+            .ok_or_else(|| {
+                AuditError::InvalidPreBuiltDecks(
+                    "missing top-level 'preBuiltDecks' object".to_string(),
+                )
+            })?;
+
+        let mut deck_card_counts = HashMap::with_capacity(decks.len());
+        let mut card_database_ids = HashSet::new();
+
+        for (deck_name, deck_value) in decks {
+            let cards = deck_value
+                .get("cards")
+                .and_then(Value::as_array)
+                .ok_or_else(|| {
+                    AuditError::InvalidPreBuiltDecks(format!(
+                        "deck '{deck_name}' missing 'cards' array"
+                    ))
+                })?;
+            deck_card_counts.insert(deck_name.clone(), cards.len());
+
+            for card in cards {
+                if let Some(id_str) = card.get("databaseId").and_then(Value::as_str) {
+                    if let Ok(uuid) = Uuid::parse_str(id_str) {
+                        card_database_ids.insert(uuid);
+                    }
+                }
+            }
+        }
+
+        Ok(Self {
+            deck_card_counts,
+            card_database_ids,
+        })
+    }
+
+    /// Returns `true` when `preBuiltDecks.json` contains a non-empty deck named `"{set_name} ({set_type})"`.
+    pub fn has_non_empty_set_deck(&self, set_name: &str, set_type: &SetType) -> bool {
+        let key = format!("{set_name} ({set_type})");
+        self.deck_card_counts.get(&key).copied().unwrap_or(0) > 0
+    }
+
+    /// Returns `true` when any pre-built deck includes a card with `database_id`.
+    pub fn contains_card(&self, database_id: Uuid) -> bool {
+        self.card_database_ids.contains(&database_id)
     }
 }
 
 /// A single actionable audit discrepancy surfaced for an official card, printing, or set.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AuditFinding {
-    /// Rule that triggered the finding.
+    /// Check that triggered the finding.
     pub rule: AuditRule,
     /// Pack number (e.g., `"63"`) owning the subject.
     pub pack_number: String,
@@ -242,14 +233,14 @@ pub struct PackCardSummary {
 pub struct AuditReport {
     /// Official packs audited (all official packs or the matched `--pack` subset).
     pub matched_packs: Vec<MatchedPack>,
-    /// Deterministically sorted audit findings across all active rules.
+    /// Deterministically sorted audit findings across all active checks.
     pub findings: Vec<AuditFinding>,
     /// Compiled card/printing summaries when `AuditOptions::include_cards` is enabled (empty otherwise).
     pub cards: Vec<PackCardSummary>,
 }
 
 impl AuditReport {
-    /// Returns `true` when zero un-allowlisted findings were reported.
+    /// Returns `true` when zero un-overridden findings were reported.
     pub fn is_clean(&self) -> bool {
         self.findings.is_empty()
     }
@@ -277,7 +268,7 @@ impl AuditReport {
                 .iter()
                 .map(|(rule, count)| format!("{rule}: {count}"))
                 .collect();
-            out.push_str(&format!("By rule: {}\n", summary.join(" | ")));
+            out.push_str(&format!("By check: {}\n", summary.join(" | ")));
             for finding in &self.findings {
                 out.push_str(&format!(
                     "- [{}] Pack #{} ({}) | {} ({}): {}\n",
@@ -354,16 +345,20 @@ impl AuditReport {
     }
 }
 
-/// Configuration controlling scope and detail level for `run_audit`.
+/// Configuration controlling scope, overrides, pre-built deck index, and card-dump output for `run_audit`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AuditOptions {
     /// Optional pack selector (UUID, pack number, or case-insensitive name/substring).
     pub pack_query: Option<String>,
     /// When `true`, populates `AuditReport::cards` with per-printing `PackCardSummary` records.
     pub include_cards: bool,
+    /// Reviewed override entries suppressing confirmed false positives or intentional exclusions.
+    pub overrides: AuditOverrides,
+    /// Pre-built deck index derived from `json/preBuiltDecks.json` for `linked-or-special-set` checks.
+    pub pre_built_decks: PreBuiltDeckIndex,
 }
 
-/// Errors returned while resolving `--pack` queries.
+/// Errors returned while resolving `--pack` queries or parsing audit inputs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AuditError {
     /// No official non-deleted pack matched the supplied query.
@@ -375,6 +370,10 @@ pub enum AuditError {
         /// Candidate packs formatted for error reporting.
         matches: Vec<String>,
     },
+    /// Failed to parse the audit overrides TOML input.
+    InvalidOverrides(String),
+    /// Failed to parse the `preBuiltDecks.json` index input.
+    InvalidPreBuiltDecks(String),
 }
 
 impl fmt::Display for AuditError {
@@ -388,6 +387,12 @@ impl fmt::Display for AuditError {
                 "ambiguous pack query '{query}' matched multiple packs: {}",
                 matches.join(", ")
             ),
+            AuditError::InvalidOverrides(detail) => {
+                write!(f, "invalid audit overrides TOML: {detail}")
+            }
+            AuditError::InvalidPreBuiltDecks(detail) => {
+                write!(f, "invalid preBuiltDecks JSON: {detail}")
+            }
         }
     }
 }
@@ -474,9 +479,14 @@ impl<'a> CompiledPrinting<'a> {
             message: message.into(),
         }
     }
+
+    fn is_overridden(&self, overrides: &AuditOverrides, rule: AuditRule) -> bool {
+        overrides.is_overridden(rule, &self.printing.artificial_id)
+            || overrides.is_overridden(rule, &self.card.id)
+    }
 }
 
-/// Runs deterministic ingestion audit rules (A–D) over the provided Cerebro and MarvelCDB slices.
+/// Runs deterministic ingestion audit checks over the provided Cerebro, MarvelCDB, override, and pre-built deck inputs.
 pub fn run_audit(
     packs: &[Pack],
     sets: &[Set],
@@ -530,10 +540,22 @@ pub fn run_audit(
     let mcdb_codes: HashSet<&str> = marvelcdb_cards.iter().map(|c| c.code.as_str()).collect();
     let mut findings = Vec::new();
 
-    check_rule_a(&compiled, &mut findings);
-    check_rule_b(&compiled, &lettered_bases, &mut findings);
-    check_rule_c(&compiled, &mcdb_codes, &mut findings);
-    check_rule_d(sets, &target_pack_map, &compiled, &mut findings);
+    check_modifier_coverage(&compiled, &options.overrides, &mut findings);
+    check_lettered_id_and_card_back(
+        &compiled,
+        &lettered_bases,
+        &options.overrides,
+        &mut findings,
+    );
+    check_marvelcdb_parity(&compiled, &mcdb_codes, &options.overrides, &mut findings);
+    check_linked_and_special_sets(
+        sets,
+        &target_pack_map,
+        &compiled,
+        &options.pre_built_decks,
+        &options.overrides,
+        &mut findings,
+    );
 
     findings.sort_by(|a, b| {
         a.pack_number
@@ -564,10 +586,6 @@ pub fn run_audit(
         findings,
         cards: cards_summary,
     })
-}
-
-fn allowlist_contains(list: &[(&str, &str)], id: &str) -> bool {
-    list.iter().any(|(entry, _)| *entry == id)
 }
 
 fn split_lettered_id(id: &str) -> Option<(&str, char)> {
@@ -602,9 +620,13 @@ fn is_true_ab_pair(card_id: &str, lettered_bases: &HashMap<&str, HashSet<char>>)
     false
 }
 
-fn check_rule_a(compiled: &[CompiledPrinting<'_>], findings: &mut Vec<AuditFinding>) {
+fn check_modifier_coverage(
+    compiled: &[CompiledPrinting<'_>],
+    overrides: &AuditOverrides,
+    findings: &mut Vec<AuditFinding>,
+) {
     for item in compiled {
-        if allowlist_contains(MODIFIER_ALLOWLIST, &item.card.id) {
+        if item.is_overridden(overrides, AuditRule::ModifierCoverage) {
             continue;
         }
         let Some(rules) = item.card.rules.as_deref() else {
@@ -633,9 +655,10 @@ fn check_rule_a(compiled: &[CompiledPrinting<'_>], findings: &mut Vec<AuditFindi
     }
 }
 
-fn check_rule_b(
+fn check_lettered_id_and_card_back(
     compiled: &[CompiledPrinting<'_>],
     lettered_bases: &HashMap<&str, HashSet<char>>,
+    overrides: &AuditOverrides,
     findings: &mut Vec<AuditFinding>,
 ) {
     let mut same_card_db_groups: HashMap<(Uuid, &str, Uuid), Vec<&CompiledPrinting<'_>>> =
@@ -643,6 +666,9 @@ fn check_rule_b(
     let mut db_id_card_groups: HashMap<Uuid, Vec<&CompiledPrinting<'_>>> = HashMap::new();
 
     for item in compiled {
+        if item.is_overridden(overrides, AuditRule::LetteredIdAndCardBack) {
+            continue;
+        }
         same_card_db_groups
             .entry((item.pack.id, item.card.id.as_str(), item.dragn.database_id))
             .or_default()
@@ -705,9 +731,10 @@ fn check_rule_b(
     }
 }
 
-fn check_rule_c(
+fn check_marvelcdb_parity(
     compiled: &[CompiledPrinting<'_>],
     mcdb_codes: &HashSet<&str>,
+    overrides: &AuditOverrides,
     findings: &mut Vec<AuditFinding>,
 ) {
     let mut by_pack: HashMap<Uuid, Vec<&CompiledPrinting<'_>>> = HashMap::new();
@@ -724,6 +751,9 @@ fn check_rule_c(
         }
 
         for item in items {
+            if item.is_overridden(overrides, AuditRule::MarvelcdbParity) {
+                continue;
+            }
             if !mcdb_codes.contains(item.dragn.marvelcdb_id.as_str()) {
                 findings.push(item.finding(
                     AuditRule::MarvelcdbParity,
@@ -737,10 +767,12 @@ fn check_rule_c(
     }
 }
 
-fn check_rule_d(
+fn check_linked_and_special_sets(
     sets: &[Set],
     target_pack_map: &HashMap<Uuid, &Pack>,
     compiled: &[CompiledPrinting<'_>],
+    pre_built_decks: &PreBuiltDeckIndex,
+    overrides: &AuditOverrides,
     findings: &mut Vec<AuditFinding>,
 ) {
     for set in sets {
@@ -750,27 +782,39 @@ fn check_rule_d(
         let Some(&pack) = target_pack_map.get(&set.pack_id) else {
             continue;
         };
-        if !HANDLED_SPECIAL_SET_IDS.iter().any(|(id, _)| *id == set.id) {
+        let set_id_str = set.id.to_string();
+        if overrides.is_overridden(AuditRule::LinkedOrSpecialSet, &set_id_str) {
+            continue;
+        }
+        if !pre_built_decks.has_non_empty_set_deck(&set.name, &set.r#type) {
             findings.push(AuditFinding {
                 rule: AuditRule::LinkedOrSpecialSet,
                 pack_number: pack.number.clone(),
                 pack_name: pack.name.clone(),
-                subject_id: set.id.to_string(),
+                subject_id: set_id_str,
                 subject_name: set.name.clone(),
-                message: format!("unhandled {} set '{}'", set.r#type, set.name),
+                message: format!(
+                    "{} set '{}' has no populated '{} ({})' deck in preBuiltDecks.json",
+                    set.r#type, set.name, set.name, set.r#type
+                ),
             });
         }
     }
 
     for item in compiled {
+        if item.is_overridden(overrides, AuditRule::LinkedOrSpecialSet) {
+            continue;
+        }
         let Some(rules) = item.card.rules.as_deref() else {
             continue;
         };
-        if rules.contains("Linked (") && !allowlist_contains(HANDLED_LINKED_CARD_IDS, &item.card.id)
-        {
+        if rules.contains("Linked (") && !pre_built_decks.contains_card(item.dragn.database_id) {
             findings.push(item.finding(
                 AuditRule::LinkedOrSpecialSet,
-                format!("unhandled Linked (...) card '{}'", item.card.name),
+                format!(
+                    "Linked (...) card '{}' ({}) is not included in any deck in preBuiltDecks.json",
+                    item.card.name, item.dragn.database_id
+                ),
             ));
         }
     }
@@ -896,21 +940,15 @@ mod tests {
 
     #[test]
     fn test_display_implementations() {
-        assert_eq!(
-            AuditRule::ModifierCoverage.to_string(),
-            "Rule A (Modifier Coverage)"
-        );
+        assert_eq!(AuditRule::ModifierCoverage.to_string(), "modifier-coverage");
         assert_eq!(
             AuditRule::LetteredIdAndCardBack.to_string(),
-            "Rule B (Lettered ID / CardBack)"
+            "lettered-id-card-back"
         );
-        assert_eq!(
-            AuditRule::MarvelcdbParity.to_string(),
-            "Rule C (MarvelCDB Parity)"
-        );
+        assert_eq!(AuditRule::MarvelcdbParity.to_string(), "marvelcdb-parity");
         assert_eq!(
             AuditRule::LinkedOrSpecialSet.to_string(),
-            "Rule D (Linked Card / Special Set)"
+            "linked-or-special-set"
         );
 
         assert_eq!(
@@ -920,11 +958,43 @@ mod tests {
         assert_eq!(
             AuditError::AmbiguousPack {
                 query: "cap".to_string(),
-                matches: vec!["#05 Captain America".to_string(), "#06 Captain Marvel".to_string()],
+                matches: vec![
+                    "#05 Captain America".to_string(),
+                    "#06 Captain Marvel".to_string()
+                ],
             }
             .to_string(),
             "ambiguous pack query 'cap' matched multiple packs: #05 Captain America, #06 Captain Marvel"
         );
+    }
+
+    #[test]
+    fn test_overrides_toml_and_pre_built_deck_index() {
+        let overrides = AuditOverrides::from_toml(
+            r#"
+            [[override]]
+            check = "modifier-coverage"
+            subject = "12033"
+            reason = "Temporary until end of phase."
+            "#,
+        )
+        .unwrap();
+        assert!(overrides.is_overridden(AuditRule::ModifierCoverage, "12033"));
+        assert!(!overrides.is_overridden(AuditRule::MarvelcdbParity, "12033"));
+
+        let card_uuid = Uuid::new_v5(&Uuid::NAMESPACE_OID, b"43034");
+        let index = PreBuiltDeckIndex::from_pre_built_decks_json(&format!(
+            r#"{{
+                "preBuiltDecks": {{
+                    "Sense Deck (Supplementary)": {{ "cards": [{{ "databaseId": "{card_uuid}" }}] }},
+                    "Ninja (Supplementary)": {{ "cards": [] }}
+                }}
+            }}"#
+        ))
+        .unwrap();
+        assert!(index.has_non_empty_set_deck("Sense Deck", &SetType::Supplementary));
+        assert!(!index.has_non_empty_set_deck("Ninja", &SetType::Supplementary));
+        assert!(index.contains_card(card_uuid));
     }
 
     #[test]
@@ -939,14 +1009,31 @@ mod tests {
     }
 
     #[test]
-    fn test_format_text_respects_include_cards() {
+    fn test_format_text_respects_include_cards_and_by_check_counts() {
         let report = AuditReport {
             matched_packs: vec![MatchedPack {
                 id: Uuid::nil(),
                 number: "64".to_string(),
                 name: "Iron Fist".to_string(),
             }],
-            findings: vec![],
+            findings: vec![
+                AuditFinding {
+                    rule: AuditRule::MarvelcdbParity,
+                    pack_number: "64".to_string(),
+                    pack_name: "Iron Fist".to_string(),
+                    subject_id: "64013".to_string(),
+                    subject_name: "Helpful Bystander".to_string(),
+                    message: "missing".to_string(),
+                },
+                AuditFinding {
+                    rule: AuditRule::LinkedOrSpecialSet,
+                    pack_number: "64".to_string(),
+                    pack_name: "Iron Fist".to_string(),
+                    subject_id: "64099".to_string(),
+                    subject_name: "Sample".to_string(),
+                    message: "unbuilt".to_string(),
+                },
+            ],
             cards: vec![PackCardSummary {
                 pack_number: "64".to_string(),
                 pack_name: "Iron Fist".to_string(),
@@ -978,7 +1065,7 @@ mod tests {
         };
 
         let summary_only = report.format_text(false);
-        assert!(summary_only.contains("CLEAN (0 findings)"));
+        assert!(summary_only.contains("By check: marvelcdb-parity: 1 | linked-or-special-set: 1"));
         assert!(!summary_only.contains("=== Cards ==="));
 
         let with_cards = report.format_text(true);
@@ -986,40 +1073,5 @@ mod tests {
         assert!(with_cards.contains("--- Pack #64 Iron Fist | Set: Protection ---"));
         assert!(with_cards.contains("Helpful Bystander"));
         assert!(with_cards.contains("heroHandSizeMod=+1"));
-    }
-
-    #[test]
-    fn test_format_text_includes_per_rule_counts_and_set_headers() {
-        let report = AuditReport {
-            matched_packs: vec![MatchedPack {
-                id: Uuid::nil(),
-                number: "63".to_string(),
-                name: "Elektra".to_string(),
-            }],
-            findings: vec![
-                AuditFinding {
-                    rule: AuditRule::MarvelcdbParity,
-                    pack_number: "63".to_string(),
-                    pack_name: "Elektra".to_string(),
-                    subject_id: "63012A".to_string(),
-                    subject_name: "Elektra's Sai".to_string(),
-                    message: "missing".to_string(),
-                },
-                AuditFinding {
-                    rule: AuditRule::LinkedOrSpecialSet,
-                    pack_number: "63".to_string(),
-                    pack_name: "Elektra".to_string(),
-                    subject_id: "63035".to_string(),
-                    subject_name: "Backstab".to_string(),
-                    message: "unhandled".to_string(),
-                },
-            ],
-            cards: vec![],
-        };
-
-        let text = report.format_text(false);
-        assert!(text.contains(
-            "By rule: Rule C (MarvelCDB Parity): 1 | Rule D (Linked Card / Special Set): 1"
-        ));
     }
 }

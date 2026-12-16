@@ -1,7 +1,11 @@
 use crate::{
-    audit::{self, AuditOptions},
+    audit::{self, AuditOptions, AuditOverrides, PreBuiltDeckIndex},
     cerebro, marvelcdb,
 };
+use std::{fs, io::ErrorKind};
+
+const OVERRIDES_PATH: &str = "fixtures/audit_overrides.toml";
+const PRE_BUILT_DECKS_PATH: &str = "json/preBuiltDecks.json";
 
 #[derive(clap::Args)]
 pub struct AuditArgs {
@@ -14,7 +18,7 @@ pub struct AuditArgs {
     /// Print every card/printing in the matched pack(s) with compiled DragnCard fields and inline findings.
     #[arg(long, default_value_t = false)]
     pub cards: bool,
-    /// Exit non-zero if any un-allowlisted audit finding is present.
+    /// Exit non-zero if any un-overridden audit finding is present.
     #[arg(long, default_value_t = false)]
     pub strict: bool,
 }
@@ -25,6 +29,22 @@ enum AuditExit {
 }
 
 async fn run(args: AuditArgs) -> Result<AuditExit, String> {
+    let overrides_raw = fs::read_to_string(OVERRIDES_PATH)
+        .map_err(|err| format!("reading {OVERRIDES_PATH}: {err}"))?;
+    let overrides = AuditOverrides::from_toml(&overrides_raw).map_err(|err| err.to_string())?;
+
+    let pre_built_raw = match fs::read_to_string(PRE_BUILT_DECKS_PATH) {
+        Ok(raw) => raw,
+        Err(err) if err.kind() == ErrorKind::NotFound => {
+            return Err(format!(
+                "{PRE_BUILT_DECKS_PATH} not found — run 'cargo run -- decks --offline' first"
+            ));
+        }
+        Err(err) => return Err(format!("reading {PRE_BUILT_DECKS_PATH}: {err}")),
+    };
+    let pre_built_decks = PreBuiltDeckIndex::from_pre_built_decks_json(&pre_built_raw)
+        .map_err(|err| err.to_string())?;
+
     let offline = Some(args.offline);
     let (packs_res, sets_res, cards_res, mcdb_res) = tokio::join!(
         cerebro::get_packs(offline),
@@ -41,6 +61,8 @@ async fn run(args: AuditArgs) -> Result<AuditExit, String> {
     let options = AuditOptions {
         pack_query: args.pack,
         include_cards: args.cards,
+        overrides,
+        pre_built_decks,
     };
 
     let report = audit::run_audit(&packs, &sets, &cards, &marvelcdb_cards, &options)

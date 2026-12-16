@@ -1,0 +1,53 @@
+# Reviewed overrides for `dragncards-mc audit`.
+# Only intentional false positives or acknowledged exclusions belong here;
+# real pipeline gaps, missing decks, and unhandled cards should be fixed at the source.
+
+[[override]]
+check = "modifier-coverage"
+subject = "01025" # Split Personality
+reason = "Draws up to printed hand size; not a hand-size modifier."
+
+[[override]]
+check = "modifier-coverage"
+subject = "01029A" # Iron Man
+reason = "Dynamic Tech upgrade hand-size scaling is handled in json/automation.json (ironManTechHandSize)."
+
+[[override]]
+check = "modifier-coverage"
+subject = "12033" # Assess the Situation
+reason = "Temporary +1 hand size until the end of the phase; intentionally ignored by static rules.rs."
+
+[[override]]
+check = "modifier-coverage"
+subject = "16174" # Grand Strategy
+reason = "Draws up to maximum hand size; not a hand-size modifier."
+
+[[override]]
+check = "modifier-coverage"
+subject = "17010" # Star-Lord's Helmet
+reason = "Dynamic facedown encounter card hand-size scaling is handled in json/automation.json (starLordHelmetHandSize)."
+
+[[override]]
+check = "modifier-coverage"
+subject = "26001B" # Vision
+reason = "Conditional Intangible mass-form +1 hand size lives on 26002A in src/rules.rs."
+
+[[override]]
+check = "modifier-coverage"
+subject = "27008" # Ticket to the Multiverse
+reason = "Draws up to hand size; not a hand-size modifier."
+
+[[override]]
+check = "modifier-coverage"
+subject = "27093" # Fearmonger
+reason = "Draws up to hand size; not a hand-size modifier."
+
+[[override]]
+check = "modifier-coverage"
+subject = "28007" # Connection to the Worldmind
+reason = "Does not count toward hand size; not a static hand-size modifier."
+
+[[override]]
+check = "modifier-coverage"
+subject = "40178" # Psychic Override
+reason = "Draws up to hand size; not a hand-size modifier."
