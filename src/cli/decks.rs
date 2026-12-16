@@ -533,6 +533,7 @@ pub async fn execute(args: DecksArgs) {
                                 .or_insert_with(|| Vec::new());
                             values.append(&mut deck_lists);
                         }
+                        SetType::Special => (),
                         SetType::Supplementary => (),
                     };
                 }
@@ -955,7 +956,10 @@ fn process_sets_by_packs(
                     }
 
                     let mut load_group_id = match set.r#type {
-                        SetType::Leader | SetType::Modular | SetType::Villain => {
+                        SetType::Leader
+                        | SetType::Modular
+                        | SetType::Special
+                        | SetType::Villain => {
                             let mut load_group_id =
                                 dragncards::decks::default_load_group_encounter(card);
                             if card.r#type == CardType::MainScheme && set.id == TOWER_DEFENSE_SET_ID
@@ -1008,10 +1012,25 @@ fn process_sets_by_packs(
                 .collect();
 
             let set_cards = set_card_map.get(&set.id).unwrap();
-            let has_villain_or_leader = set_cards.iter().any(|c| {
-                c.cerebro_card.r#type == CardType::Villain
-                    || c.cerebro_card.r#type == CardType::Leader
-            });
+            let set_has_villain_or_leader = |cards: &[&OrderedCard]| {
+                cards.iter().any(|c| {
+                    c.cerebro_card.r#type == CardType::Villain
+                        || c.cerebro_card.r#type == CardType::Leader
+                })
+            };
+            let has_villain_or_leader = set_has_villain_or_leader(set_cards)
+                || set
+                    .requires
+                    .as_ref()
+                    .map(|reqs| {
+                        reqs.iter().any(|req_id| {
+                            set_card_map
+                                .get(req_id)
+                                .map(|cards| set_has_villain_or_leader(cards))
+                                .unwrap_or(false)
+                        })
+                    })
+                    .unwrap_or(false);
 
             let label = set_label(&set);
             let mut post_load_action_list = if [SetType::Villain, SetType::Leader]

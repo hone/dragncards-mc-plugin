@@ -245,6 +245,8 @@ pub enum SetType {
     Modular,
     #[serde(rename = "Nemesis Set")]
     Nemesis,
+    #[serde(rename = "Special Set")]
+    Special,
     #[serde(rename = "Supplementary Set")]
     Supplementary,
     #[serde(rename = "Villain Set")]
@@ -259,6 +261,7 @@ impl fmt::Display for SetType {
             SetType::Leader => write!(f, "Leader"),
             SetType::Modular => write!(f, "Modular"),
             SetType::Nemesis => write!(f, "Nemesis"),
+            SetType::Special => write!(f, "Special"),
             SetType::Supplementary => write!(f, "Supplementary"),
             SetType::Villain => write!(f, "Scenario"),
         }
