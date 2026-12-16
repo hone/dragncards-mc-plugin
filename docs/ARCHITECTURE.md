@@ -15,14 +15,16 @@ dragncards-mc-plugin/
 │   ├── SCENARIO_TRACKER.md          # Wave-by-wave scenario setup automation checklist
 │   └── specs/                       # Spec-driven feature & small specs
 ├── src/
+│   ├── lib.rs                       # Library root exposing crate modules to `main.rs` and `tests/`
 │   ├── main.rs                      # Thin tokio entrypoint dispatching `clap` subcommands
 │   ├── cli.rs                       # `DragncardsMcCli` (`database`, `decks`)
 │   ├── cli/                         # Subcommand handlers (`common.rs`, `database.rs`, `decks.rs`)
-│   ├── cerebro.rs                   # Cerebro API client & offline fixture loader
+│   ├── cerebro.rs                   # Cerebro API client & offline fixture loader (`SetType::Special`, etc.)
 │   ├── marvelcdb.rs                 # MarvelCDB encounter card data loader
 │   ├── rules.rs                     # Card text regex/keyword parsers (`ScalingNumber`, `Icon`, modifiers)
 │   ├── dragncards/                  # Output models & deck builders (`database.rs`, `decks.rs`, leaders)
 │   └── local/                       # Local TSV card and TOML deck ingestion
+├── tests/                           # Integration & spec contract tests (`shadowland_contract.rs`, etc.)
 ├── json/                            # DragnCards plugin definition, automation, and generated deck menus
 ├── fixtures/
 │   ├── cerebro/                     # Offline Cerebro API snapshots (`cards.json`, `packs.json`, `sets.json`)
@@ -34,13 +36,13 @@ dragncards-mc-plugin/
 
 ## 3. Rust CLI & Data Pipeline (`src/`)
 - **`dragncards-mc database` ([database.rs](../src/cli/database.rs)):** Loads official cards via [common.rs](../src/cli/common.rs) from the Cerebro API (or `--offline` snapshots in `fixtures/cerebro/`) merged with optional `--local` TSV files (`src/local/`), transforms each card into `dragncards::database::Card`, optionally downloads card images, and writes `marvelcdb.tsv`.
-- **`dragncards-mc decks` ([decks.rs](../src/cli/decks.rs)):** Builds `json/preBuiltDecks.json` and `json/deckMenu.json` (both gitignored) for scenarios, modular sets, campaign sets, core-set hero decks, Civil War / Synthezoid Smackdown Leader decks, and Daredevil's Sense Deck (`playerNDeck2`), merging per-scenario setup hooks from `fixtures/post_load_action_list/<set-uuid>.json`.
+- **`dragncards-mc decks` ([decks.rs](../src/cli/decks.rs)):** Builds `json/preBuiltDecks.json` and `json/deckMenu.json` (both gitignored) for scenarios, modular sets, special sets (`SetType::Special`, built for `requires` bundles and omitted from `deckMenu.json`), campaign sets, core-set hero decks, Civil War / Synthezoid Smackdown Leader decks, and Daredevil's Sense Deck (`playerNDeck2`), merging per-scenario setup hooks from `fixtures/post_load_action_list/<set-uuid>.json` and inspecting `set.requires` when deciding `["LOAD_MODE"]`.
 - **Rules & Keyword Extraction ([rules.rs](../src/rules.rs)):** Parses scaling values (`ScalingNumber`), encounter icons (`Icon`), keywords (`Permanent.`, `Starting.`, `Toughness`), identity HP modifiers, and hero/alter-ego/global hand-size modifiers.
 
 ## 4. DragnCards Plugin Definition (`json/`)
-- **Core Game Definition:** `json/gameDefinition.json`, `json/groups.json`, `json/layouts.json`, `json/faceProperties.json`, `json/cardTypes.json`, `json/tokens.json`, `json/phases.json`, `json/steps.json`, and `json/hotkeys.json` define tabletop zones, card schemas, phases, and controls.
+- **Core Game Definition:** `json/gameDefinition.json`, `json/groups.json`, `json/layouts.json`, `json/cardProperties.json` (including `onDiscardActionList` for generic in-play `DISCARD_CARD` hooks), `json/faceProperties.json`, `json/cardTypes.json`, `json/tokens.json`, `json/phases.json`, `json/steps.json`, and `json/hotkeys.json` define tabletop zones, card schemas, phases, and controls.
 - **Automation & Scripting Layer:**
-  - `json/functions.json`: Pure and coordinating DragnLang functions (e.g., `LOAD_MODE_CARDS`, `LOAD_MODE`, `DISCARD_UNTIL`, `TOGGLE_PLAYER_DECK_2`). Snapshotted into game state at room creation.
+  - `json/functions.json`: Pure and coordinating DragnLang functions (e.g., `LOAD_MODE_CARDS`, `LOAD_MODE`, `DISCARD_UNTIL`, `SHUFFLE_TOP_N_CARDS`, `SET_VILLAIN_HEALTH` reading `$CARD.currentFace`, `TOGGLE_PLAYER_DECK_2`). Snapshotted into game state at room creation.
   - `json/actionLists.json`: Named action lists looked up live from `gameDef` at runtime.
   - `json/prompts.json`: Interactive player choice dialogs (e.g., scenario modular selection prompts).
   - `json/automation.json`: Card-specific abilities (`Shift+A`), deck-load triggers (`starting`, `Sense Deck`), and generic hand-size/HP state triggers.
