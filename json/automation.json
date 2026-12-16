@@ -4999,6 +4999,30 @@
             ]
           ]
         }
+      },
+      "cdb31659-197e-5cad-8d5d-5e6ba5368ad1": {
+        "ability": {
+          "A": [
+            [
+              "LOG",
+              "{{$ALIAS_N}} used Deep Breathing: discarding from deck until an Iron Fist card is added to hand."
+            ],
+            [
+              "DISCARD_UNTIL",
+              "{{$PLAYER_N}}Deck",
+              "{{$PLAYER_N}}Hand",
+              [
+                "POINTER",
+                [
+                  "EQUAL",
+                  "$CARD_ITEM.sides.A.set",
+                  "Iron Fist"
+                ]
+              ],
+              "$ALIAS_N"
+            ]
+          ]
+        }
       }
     }
   }

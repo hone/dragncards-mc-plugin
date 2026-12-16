@@ -325,79 +325,102 @@
       "code": [
         [
           "VAR",
-          "$CARD_ITEM_ID",
-          "$GAME.groupById.$SOURCE_GROUP_ID.parentCardIds.[0]"
-        ],
-        [
-          "VAR",
-          "$CARD_ITEM",
-          "$GAME.cardById.$CARD_ITEM_ID"
-        ],
-        [
-          "WHILE",
-          [
-            "AND",
-            [
-              "NOT",
-              [
-                "ACTION_LIST",
-                "$COND"
-              ]
-            ],
-            [
-              "GREATER_THAN",
-              [
-                "LENGTH",
-                "$GAME.groupById.$SOURCE_GROUP_ID.stackIds"
-              ],
-              1
-            ]
-          ],
-          [
-            [
-              "DISCARD_CARD",
-              "$CARD_ITEM_ID",
-              "$CONTROLLER"
-            ],
-            [
-              "UPDATE_VAR",
-              "$CARD_ITEM_ID",
-              "$GAME.groupById.$SOURCE_GROUP_ID.parentCardIds.[0]"
-            ],
-            [
-              "UPDATE_VAR",
-              "$CARD_ITEM",
-              "$GAME.cardById.$CARD_ITEM_ID"
-            ]
-          ]
-        ],
-        [
-          "VAR",
-          "$CARD_ITEM_ID",
-          "$GAME.groupById.$SOURCE_GROUP_ID.parentCardIds.[0]"
-        ],
-        [
-          "VAR",
-          "$CARD_ITEM",
-          "$GAME.cardById.$CARD_ITEM_ID"
+          "$SOURCE_GROUP",
+          "$GAME.groupById.$SOURCE_GROUP_ID"
         ],
         [
           "COND",
           [
-            "ACTION_LIST",
-            "$COND"
+            "GREATER_THAN",
+            [
+              "LENGTH",
+              "$GAME.groupById.$SOURCE_GROUP_ID.stackIds"
+            ],
+            0
           ],
           [
-            "MOVE_CARD",
-            "$CARD_ITEM_ID",
-            "$DEST_GROUP_ID",
-            -1
+            [
+              "VAR",
+              "$CARD_ITEM_ID",
+              "$GAME.groupById.$SOURCE_GROUP_ID.parentCardIds.[0]"
+            ],
+            [
+              "VAR",
+              "$CARD_ITEM",
+              "$GAME.cardById.$CARD_ITEM_ID"
+            ],
+            [
+              "WHILE",
+              [
+                "AND",
+                [
+                  "NOT",
+                  [
+                    "ACTION_LIST",
+                    "$COND"
+                  ]
+                ],
+                [
+                  "GREATER_THAN",
+                  [
+                    "LENGTH",
+                    "$GAME.groupById.$SOURCE_GROUP_ID.stackIds"
+                  ],
+                  1
+                ]
+              ],
+              [
+                [
+                  "DISCARD_CARD",
+                  "$CARD_ITEM_ID",
+                  "$CONTROLLER"
+                ],
+                [
+                  "UPDATE_VAR",
+                  "$CARD_ITEM_ID",
+                  "$GAME.groupById.$SOURCE_GROUP_ID.parentCardIds.[0]"
+                ],
+                [
+                  "UPDATE_VAR",
+                  "$CARD_ITEM",
+                  "$GAME.cardById.$CARD_ITEM_ID"
+                ]
+              ]
+            ],
+            [
+              "VAR",
+              "$CARD_ITEM_ID",
+              "$GAME.groupById.$SOURCE_GROUP_ID.parentCardIds.[0]"
+            ],
+            [
+              "VAR",
+              "$CARD_ITEM",
+              "$GAME.cardById.$CARD_ITEM_ID"
+            ],
+            [
+              "COND",
+              [
+                "ACTION_LIST",
+                "$COND"
+              ],
+              [
+                "MOVE_CARD",
+                "$CARD_ITEM_ID",
+                "$DEST_GROUP_ID",
+                -1
+              ],
+              true,
+              [
+                "DISCARD_CARD",
+                "$CARD_ITEM_ID",
+                "$CONTROLLER"
+              ]
+            ]
           ],
           true,
           [
-            "DISCARD_CARD",
-            "$CARD_ITEM_ID",
-            "$CONTROLLER"
+            "LOG",
+            "{{$SOURCE_GROUP.label}} is empty."
           ]
         ]
       ]
