@@ -1,12 +1,5 @@
-mod cerebro;
-mod cli;
-mod dragncards;
-mod local;
-mod marvelcdb;
-mod rules;
-
 use clap::Parser;
-use cli::DragncardsMcCli;
+use dragncards_mc::cli::{self, DragncardsMcCli};
 
 #[tokio::main]
 async fn main() {
