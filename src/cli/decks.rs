@@ -400,13 +400,8 @@ pub async fn execute(args: DecksArgs) {
 
         // Make New Recruits Bundle
         let new_recruits_bundle_deck = loaded_cards.iter().filter_map(|card| {
-            if [
-                SURGE_CARD_ID,
-                ANOLE_CARD_ID,
-                BLING_CARD_ID,
-                INDRA_CARD_ID,
-            ]
-            .contains(&card.output.cerebro_id.as_str())
+            if [SURGE_CARD_ID, ANOLE_CARD_ID, BLING_CARD_ID, INDRA_CARD_ID]
+                .contains(&card.output.cerebro_id.as_str())
             {
                 Some(dragncards::decks::Card {
                     load_group_id: String::from("playerNOutOfPlay"),
@@ -886,8 +881,13 @@ fn process_hero_deck(
             // Multi-Sided cards shouldn't be loaded twice
             if (ordered_card.cerebro_card.id.ends_with("B")
                 || ordered_card.cerebro_card.id.ends_with("C"))
-                && !["Firecracker", "Flash of Light", "Photographic Reflexes", "Plasmoid Energy"]
-                    .contains(&ordered_card.cerebro_card.name.as_str())
+                && ![
+                    "Firecracker",
+                    "Flash of Light",
+                    "Photographic Reflexes",
+                    "Plasmoid Energy",
+                ]
+                .contains(&ordered_card.cerebro_card.name.as_str())
             {
                 return None;
             }

@@ -754,7 +754,10 @@ mod tests {
         // Endurance
         let endurance = MockCard {
             id: None,
-            rules: Some("Play under any player's control. Max 1 per player.\nYou get +3 hit points.".to_string()),
+            rules: Some(
+                "Play under any player's control. Max 1 per player.\nYou get +3 hit points."
+                    .to_string(),
+            ),
             card_type: Some(CardType::Upgrade),
         };
         assert_eq!(endurance.identity_hit_points_modifier(), Some(3));
@@ -793,7 +796,9 @@ mod tests {
         // Front Line Specialist
         let front_line = MockCard {
             id: None,
-            rules: Some("Linked (Specialized Training).\nYour identity gets +4 hit points.".to_string()),
+            rules: Some(
+                "Linked (Specialized Training).\nYour identity gets +4 hit points.".to_string(),
+            ),
             card_type: Some(CardType::Upgrade),
         };
         assert_eq!(front_line.identity_hit_points_modifier(), Some(4));
@@ -837,7 +842,9 @@ mod tests {
 
         let defeat_hydra = MockCard {
             id: None,
-            rules: Some("Attached minion gets +6 hit points and gains the Elite trait.".to_string()),
+            rules: Some(
+                "Attached minion gets +6 hit points and gains the Elite trait.".to_string(),
+            ),
             card_type: Some(CardType::Attachment),
         };
         assert_eq!(defeat_hydra.identity_hit_points_modifier(), None);
