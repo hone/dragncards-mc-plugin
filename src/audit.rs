@@ -2,6 +2,7 @@ use crate::{
     cerebro::{Card as CerebroCard, Pack, Printing, Set, SetType},
     dragncards::database::{Card as DragnCard, CardBack},
     marvelcdb,
+    rules::CardType,
 };
 use lazy_static::lazy_static;
 use regex::Regex;
@@ -202,12 +203,12 @@ pub struct PackCardSummary {
     pub name: String,
     /// Optional card subname / alter-ego subtitle.
     pub subname: Option<String>,
-    /// Card type display name.
-    pub card_type: String,
+    /// Card type.
+    pub card_type: CardType,
     /// Optional Cerebro set name.
     pub set_name: Option<String>,
-    /// Optional Cerebro set type display name.
-    pub set_type: Option<String>,
+    /// Optional Cerebro set type.
+    pub set_type: Option<SetType>,
     /// Compiled DragnCards back classification.
     pub card_back: CardBack,
     /// Whether this printing uses unique artwork (`Printing::unique_art`).
@@ -863,9 +864,9 @@ fn build_card_summaries(
                 marvelcdb_present: mcdb_codes.contains(item.dragn.marvelcdb_id.as_str()),
                 name: item.card.name.clone(),
                 subname: item.card.subname.clone(),
-                card_type: item.card.r#type.to_string(),
+                card_type: item.card.r#type.clone(),
                 set_name: item.set.map(|s| s.name.clone()),
-                set_type: item.set.map(|s| s.r#type.to_string()),
+                set_type: item.set.map(|s| s.r#type.clone()),
                 card_back: item.dragn.card_back.clone(),
                 unique_art: item.printing.unique_art,
                 rules: item.card.rules.clone(),
@@ -1061,7 +1062,7 @@ mod tests {
                 marvelcdb_present: true,
                 name: "Helpful Bystander".to_string(),
                 subname: None,
-                card_type: "Ally".to_string(),
+                card_type: CardType::Ally,
                 set_name: Some("Protection".to_string()),
                 set_type: None,
                 card_back: CardBack::Player,

@@ -29,6 +29,7 @@ use crate::{
     cerebro::{Card as CerebroCard, Pack, Set, SetType},
     dragncards::database::CardBack,
     marvelcdb,
+    rules::CardType,
 };
 use serde::Deserialize;
 use std::{
@@ -146,9 +147,9 @@ pub struct PackCardSummary {
     pub marvelcdb_present: bool,
     pub name: String,
     pub subname: Option<String>,
-    pub card_type: String,
+    pub card_type: CardType,
     pub set_name: Option<String>,
-    pub set_type: Option<String>,
+    pub set_type: Option<SetType>,
     pub card_back: CardBack,
     pub unique_art: bool,
     pub rules: Option<String>,
