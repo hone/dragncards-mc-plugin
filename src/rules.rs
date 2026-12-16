@@ -209,6 +209,48 @@ pub enum CardType {
     Villain,
 }
 
+lazy_static! {
+    static ref HERO_HAND_SIZE_PATTERNS: [Regex; 3] = [
+        Regex::new(r"(?i)(?:you\s+get|your\s+hero\s+gets)\s+([+-]\d+)\s+hand\s+size\s+while\s+(?:you\s+are\s+)?in\s+hero\s+form").unwrap(),
+        Regex::new(r"(?i)while\s+(?:you\s+are\s+)?in\s+hero\s+form,\s+(?:you|your\s+hero)\s+gets?\s+([+-]\d+)\s+hand\s+size").unwrap(),
+        Regex::new(r"(?i)(?:^|[\n.]\s*)your\s+hero\s+gets\s+([+-]\d+)\s+hand\s+size").unwrap(),
+    ];
+    static ref ALTER_EGO_HAND_SIZE_PATTERNS: [Regex; 2] = [
+        Regex::new(r"(?i)(?:you\s+get|your\s+alter-ego\s+gets)\s+([+-]\d+)\s+hand\s+size\s+while\s+(?:you\s+are\s+)?in\s+alter-ego\s+form").unwrap(),
+        Regex::new(r"(?i)while\s+(?:you\s+are\s+)?in\s+alter-ego\s+form,\s+(?:you|your\s+alter-ego)\s+gets?\s+([+-]\d+)\s+hand\s+size").unwrap(),
+    ];
+    static ref GENERAL_HAND_SIZE_INC_RE: Regex =
+        Regex::new(r"(?i)(?:you\s+get|your\s+identity\s+gets).*?([+-]\d+)\s+hand\s+size").unwrap();
+    static ref GENERAL_HAND_SIZE_DEC_RE: Regex =
+        Regex::new(r"(?i)(?:your\s+)?hand\s+size\s+is\s+reduced\s+by\s+(\d+)").unwrap();
+}
+
+fn is_dynamic_hand_size_rule(rules: &str) -> bool {
+    rules.contains("for each") || rules.contains("until the end of the phase")
+}
+
+fn first_hand_size_match(patterns: &[Regex], rules: &str) -> Option<i32> {
+    patterns
+        .iter()
+        .find_map(|re| re.captures(rules))
+        .and_then(|captures| captures[1].parse::<i32>().ok())
+}
+
+fn general_hand_size_modifier(card_type: CardType, rules: &str) -> Option<i32> {
+    if card_type == CardType::Hero || card_type == CardType::AlterEgo {
+        return None;
+    }
+    if let Some(captures) = GENERAL_HAND_SIZE_INC_RE.captures(rules) {
+        return captures[1].parse::<i32>().ok();
+    }
+    if let Some(captures) = GENERAL_HAND_SIZE_DEC_RE.captures(rules) {
+        if let Ok(val) = captures[1].parse::<i32>() {
+            return Some(-val);
+        }
+    }
+    None
+}
+
 pub trait CardRules {
     fn r#type(&self) -> CardType;
     fn rules_text(&self) -> Option<&str>;
@@ -333,46 +375,13 @@ pub trait CardRules {
             return None;
         }
 
-        if let Some(rules) = self.rules_text() {
-            if rules.contains("for each") || rules.contains("until the end of the phase") {
-                return None;
-            }
-
-            lazy_static! {
-                static ref HERO_HAND_SIZE_RE: Regex = Regex::new(
-                    r"(?i)(?:you\s+get|your\s+hero\s+gets)\s+([+-]\d+)\s+hand\s+size\s+while\s+(?:you\s+are\s+)?in\s+hero\s+form|while\s+(?:you\s+are\s+)?in\s+hero\s+form,\s+(?:you|your\s+hero)\s+gets?\s+([+-]\d+)\s+hand\s+size"
-                )
-                .unwrap();
-                static ref GENERAL_HAND_SIZE_INC_RE: Regex = Regex::new(
-                    r"(?i)(?:you\s+get|your\s+identity\s+gets).*?([+-]\d+)\s+hand\s+size"
-                )
-                .unwrap();
-                static ref GENERAL_HAND_SIZE_DEC_RE: Regex =
-                    Regex::new(r"(?i)(?:your\s+)?hand\s+size\s+is\s+reduced\s+by\s+(\d+)").unwrap();
-            }
-
-            if let Some(captures) = HERO_HAND_SIZE_RE.captures(rules) {
-                let val = captures
-                    .get(1)
-                    .or_else(|| captures.get(2))
-                    .unwrap()
-                    .as_str();
-                return val.parse::<i32>().ok();
-            }
-
-            if self.r#type() != CardType::Hero && self.r#type() != CardType::AlterEgo {
-                if let Some(captures) = GENERAL_HAND_SIZE_INC_RE.captures(rules) {
-                    return captures[1].parse::<i32>().ok();
-                }
-                if let Some(captures) = GENERAL_HAND_SIZE_DEC_RE.captures(rules) {
-                    if let Ok(val) = captures[1].parse::<i32>() {
-                        return Some(-val);
-                    }
-                }
-            }
+        let rules = self.rules_text()?;
+        if is_dynamic_hand_size_rule(rules) {
+            return None;
         }
 
-        None
+        first_hand_size_match(&*HERO_HAND_SIZE_PATTERNS, rules)
+            .or_else(|| general_hand_size_modifier(self.r#type(), rules))
     }
 
     fn alter_ego_hand_size_modifier(&self) -> Option<i32> {
@@ -385,54 +394,20 @@ pub trait CardRules {
             return Some(1);
         }
 
-        if let Some(rules) = self.rules_text() {
-            if rules.contains("for each") || rules.contains("until the end of the phase") {
-                return None;
-            }
-
-            lazy_static! {
-                static ref ALTER_EGO_HAND_SIZE_RE: Regex = Regex::new(
-                    r"(?i)(?:you\s+get|your\s+alter-ego\s+gets)\s+([+-]\d+)\s+hand\s+size\s+while\s+(?:you\s+are\s+)?in\s+alter-ego\s+form|while\s+(?:you\s+are\s+)?in\s+alter-ego\s+form,\s+(?:you|your\s+alter-ego)\s+gets?\s+([+-]\d+)\s+hand\s+size"
-                )
-                .unwrap();
-                static ref HERO_HAND_SIZE_RE: Regex = Regex::new(
-                    r"(?i)(?:you\s+get|your\s+hero\s+gets)\s+([+-]\d+)\s+hand\s+size\s+while\s+(?:you\s+are\s+)?in\s+hero\s+form|while\s+(?:you\s+are\s+)?in\s+hero\s+form,\s+(?:you|your\s+hero)\s+gets?\s+([+-]\d+)\s+hand\s+size"
-                )
-                .unwrap();
-                static ref GENERAL_HAND_SIZE_INC_RE: Regex = Regex::new(
-                    r"(?i)(?:you\s+get|your\s+identity\s+gets).*?([+-]\d+)\s+hand\s+size"
-                )
-                .unwrap();
-                static ref GENERAL_HAND_SIZE_DEC_RE: Regex =
-                    Regex::new(r"(?i)(?:your\s+)?hand\s+size\s+is\s+reduced\s+by\s+(\d+)").unwrap();
-            }
-
-            if let Some(captures) = ALTER_EGO_HAND_SIZE_RE.captures(rules) {
-                let val = captures
-                    .get(1)
-                    .or_else(|| captures.get(2))
-                    .unwrap()
-                    .as_str();
-                return val.parse::<i32>().ok();
-            }
-
-            if HERO_HAND_SIZE_RE.is_match(rules) {
-                return None;
-            }
-
-            if self.r#type() != CardType::Hero && self.r#type() != CardType::AlterEgo {
-                if let Some(captures) = GENERAL_HAND_SIZE_INC_RE.captures(rules) {
-                    return captures[1].parse::<i32>().ok();
-                }
-                if let Some(captures) = GENERAL_HAND_SIZE_DEC_RE.captures(rules) {
-                    if let Ok(val) = captures[1].parse::<i32>() {
-                        return Some(-val);
-                    }
-                }
-            }
+        let rules = self.rules_text()?;
+        if is_dynamic_hand_size_rule(rules) {
+            return None;
         }
 
-        None
+        if let Some(val) = first_hand_size_match(&*ALTER_EGO_HAND_SIZE_PATTERNS, rules) {
+            return Some(val);
+        }
+
+        if HERO_HAND_SIZE_PATTERNS.iter().any(|re| re.is_match(rules)) {
+            return None;
+        }
+
+        general_hand_size_modifier(self.r#type(), rules)
     }
 
     fn identity_hit_points_modifier(&self) -> Option<i32> {
@@ -720,6 +695,42 @@ mod tests {
         };
         assert_eq!(card_star_lord.hero_hand_size_modifier(), None);
         assert_eq!(card_star_lord.alter_ego_hand_size_modifier(), None);
+
+        // Hero-only sentence/line-start: Helpful Bystander (64013)
+        let card_bystander = MockCard {
+            id: Some("64013".to_string()),
+            rules: Some("Vulnerable. Max 1 per deck.\nYour hero gets +1 hand size.\nForced Interrupt: When an enemy attacks you, it attacks Helpful Bystander instead. This attack gains overkill.".to_string()),
+            card_type: Some(CardType::Ally),
+        };
+        assert_eq!(card_bystander.hero_hand_size_modifier(), Some(1));
+        assert_eq!(card_bystander.alter_ego_hand_size_modifier(), None);
+
+        // Hero-only after period
+        let card_after_period = MockCard {
+            id: None,
+            rules: Some("Max 1 per deck. Your hero gets +2 hand size.".to_string()),
+            card_type: Some(CardType::Upgrade),
+        };
+        assert_eq!(card_after_period.hero_hand_size_modifier(), Some(2));
+        assert_eq!(card_after_period.alter_ego_hand_size_modifier(), None);
+
+        // Hero-only at start of string
+        let card_start = MockCard {
+            id: None,
+            rules: Some("Your hero gets +1 hand size.".to_string()),
+            card_type: Some(CardType::Ally),
+        };
+        assert_eq!(card_start.hero_hand_size_modifier(), Some(1));
+        assert_eq!(card_start.alter_ego_hand_size_modifier(), None);
+
+        // Conditional mid-sentence must be rejected
+        let card_conditional = MockCard {
+            id: None,
+            rules: Some("Play under any player's control. Max 1 per player.\nWhile your hero's remaining hit points are less than half your hero's starting hit points, your hero gets -1 hand size and +2 ATK.".to_string()),
+            card_type: Some(CardType::Upgrade),
+        };
+        assert_eq!(card_conditional.hero_hand_size_modifier(), None);
+        assert_eq!(card_conditional.alter_ego_hand_size_modifier(), None);
     }
 
     #[test]
