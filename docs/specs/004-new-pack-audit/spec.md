@@ -44,6 +44,7 @@ pub enum AuditRule {
     /// Identity hand-size or hit-point modifier text that parsed to `None`.
     ModifierCoverage,
     /// Duplicate `database_id` across distinct printings or unpaired single-sided `MultiSided` cards.
+    #[serde(rename = "lettered-id-card-back")]
     LetteredIdAndCardBack,
     /// Missing MarvelCDB parity entry for a pack already present in MarvelCDB.
     MarvelcdbParity,

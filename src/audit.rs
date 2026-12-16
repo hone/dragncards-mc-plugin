@@ -28,6 +28,7 @@ pub enum AuditRule {
     /// Identity hand-size or hit-point modifier text that parsed to `None`.
     ModifierCoverage,
     /// Duplicate `database_id` across distinct printings or unpaired single-sided `MultiSided` cards.
+    #[serde(rename = "lettered-id-card-back")]
     LetteredIdAndCardBack,
     /// Missing MarvelCDB parity entry for a pack already present in MarvelCDB.
     MarvelcdbParity,
@@ -116,12 +117,21 @@ impl PreBuiltDeckIndex {
                 })?;
             deck_card_counts.insert(deck_name.clone(), cards.len());
 
-            for card in cards {
-                if let Some(id_str) = card.get("databaseId").and_then(Value::as_str) {
-                    if let Ok(uuid) = Uuid::parse_str(id_str) {
-                        card_database_ids.insert(uuid);
-                    }
-                }
+            for (idx, card) in cards.iter().enumerate() {
+                let id_str = card
+                    .get("databaseId")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| {
+                        AuditError::InvalidPreBuiltDecks(format!(
+                            "deck '{deck_name}' card[{idx}] missing string 'databaseId'"
+                        ))
+                    })?;
+                let uuid = Uuid::parse_str(id_str).map_err(|err| {
+                    AuditError::InvalidPreBuiltDecks(format!(
+                        "deck '{deck_name}' card[{idx}] has invalid 'databaseId' '{id_str}': {err}"
+                    ))
+                })?;
+                card_database_ids.insert(uuid);
             }
         }
 
@@ -283,65 +293,72 @@ impl AuditReport {
         }
 
         if include_cards {
-            out.push_str("\n=== Cards ===\n");
-            let mut grouped: BTreeMap<(&str, &str, String), Vec<&PackCardSummary>> =
-                BTreeMap::new();
-            for card in &self.cards {
-                grouped
-                    .entry((
-                        card.pack_number.as_str(),
-                        card.pack_name.as_str(),
-                        format_set_label(card),
-                    ))
-                    .or_default()
-                    .push(card);
-            }
-
-            for ((pack_number, pack_name, set_label), cards) in grouped {
-                out.push_str(&format!(
-                    "--- Pack #{pack_number} {pack_name} | Set: {set_label} ---\n"
-                ));
-                for card in cards {
-                    out.push_str(&format!("- {} — {}", card.artificial_id, card.name));
-                    if let Some(subname) = &card.subname {
-                        out.push_str(&format!(" ({subname})"));
-                    }
-                    if card.cerebro_id != card.artificial_id {
-                        out.push_str(&format!(" [cerebro: {}]", card.cerebro_id));
-                    }
-                    out.push('\n');
-
-                    let mcdb_status = if card.marvelcdb_present {
-                        "ok"
-                    } else {
-                        "MISSING"
-                    };
-                    out.push_str(&format!(
-                        "  type={} | back={} | uniqueArt={} | dbId={} | mcdb={} ({})\n",
-                        card.card_type,
-                        card.card_back,
-                        card.unique_art,
-                        card.database_id,
-                        card.marvelcdb_id,
-                        mcdb_status
-                    ));
-
-                    let props = format_compiled_props(card);
-                    if !props.is_empty() {
-                        out.push_str(&format!("  props: {}\n", props.join(", ")));
-                    }
-                    if let Some(rules) = &card.rules {
-                        let single_line = rules.replace('\n', " | ");
-                        out.push_str(&format!("  rules: {single_line}\n"));
-                    }
-                    for finding in &card.findings {
-                        out.push_str(&format!("  FLAG [{}]: {}\n", finding.rule, finding.message));
-                    }
-                }
-            }
+            self.format_cards_section(&mut out);
         }
 
         out
+    }
+
+    fn format_cards_section(&self, out: &mut String) {
+        out.push_str("\n=== Cards ===\n");
+        let mut grouped: BTreeMap<(&str, &str, String), Vec<&PackCardSummary>> = BTreeMap::new();
+        for card in &self.cards {
+            grouped
+                .entry((
+                    card.pack_number.as_str(),
+                    card.pack_name.as_str(),
+                    format_set_label(card),
+                ))
+                .or_default()
+                .push(card);
+        }
+
+        for ((pack_number, pack_name, set_label), cards) in grouped {
+            out.push_str(&format!(
+                "--- Pack #{pack_number} {pack_name} | Set: {set_label} ---\n"
+            ));
+            for card in cards {
+                format_card_entry(card, out);
+            }
+        }
+    }
+}
+
+fn format_card_entry(card: &PackCardSummary, out: &mut String) {
+    out.push_str(&format!("- {} — {}", card.artificial_id, card.name));
+    if let Some(subname) = &card.subname {
+        out.push_str(&format!(" ({subname})"));
+    }
+    if card.cerebro_id != card.artificial_id {
+        out.push_str(&format!(" [cerebro: {}]", card.cerebro_id));
+    }
+    out.push('\n');
+
+    let mcdb_status = if card.marvelcdb_present {
+        "ok"
+    } else {
+        "MISSING"
+    };
+    out.push_str(&format!(
+        "  type={} | back={} | uniqueArt={} | dbId={} | mcdb={} ({})\n",
+        card.card_type,
+        card.card_back,
+        card.unique_art,
+        card.database_id,
+        card.marvelcdb_id,
+        mcdb_status
+    ));
+
+    let props = format_compiled_props(card);
+    if !props.is_empty() {
+        out.push_str(&format!("  props: {}\n", props.join(", ")));
+    }
+    if let Some(rules) = &card.rules {
+        let single_line = rules.replace('\n', " | ");
+        out.push_str(&format!("  rules: {single_line}\n"));
+    }
+    for finding in &card.findings {
+        out.push_str(&format!("  FLAG [{}]: {}\n", finding.rule, finding.message));
     }
 }
 
@@ -1073,5 +1090,39 @@ mod tests {
         assert!(with_cards.contains("--- Pack #64 Iron Fist | Set: Protection ---"));
         assert!(with_cards.contains("Helpful Bystander"));
         assert!(with_cards.contains("heroHandSizeMod=+1"));
+    }
+
+    #[test]
+    fn test_overrides_toml_round_trips_all_display_names_and_validates_deck_ids() {
+        for rule in [
+            AuditRule::ModifierCoverage,
+            AuditRule::LetteredIdAndCardBack,
+            AuditRule::MarvelcdbParity,
+            AuditRule::LinkedOrSpecialSet,
+        ] {
+            let toml = format!(
+                r#"
+                [[override]]
+                check = "{rule}"
+                subject = "subject-1"
+                reason = "Reviewed."
+                "#
+            );
+            let parsed = AuditOverrides::from_toml(&toml).expect("Display name must parse");
+            assert!(parsed.is_overridden(rule, "subject-1"));
+        }
+
+        assert!(matches!(
+            PreBuiltDeckIndex::from_pre_built_decks_json(
+                r#"{"preBuiltDecks":{"Bad":{"cards":[{}]}}}"#
+            ),
+            Err(AuditError::InvalidPreBuiltDecks(_))
+        ));
+        assert!(matches!(
+            PreBuiltDeckIndex::from_pre_built_decks_json(
+                r#"{"preBuiltDecks":{"Bad":{"cards":[{"databaseId":"not-a-uuid"}]}}}"#
+            ),
+            Err(AuditError::InvalidPreBuiltDecks(_))
+        ));
     }
 }
