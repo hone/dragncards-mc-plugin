@@ -114,3 +114,8 @@ Tracks scenario setup automation status across waves. Active implementation spec
 - [ ] **Protection Racket** (`e5e3a2d0-4ff2-4726-b3d2-b72d604dca6b`)
 - [ ] **The Raft Breakout** (`006cfbeb-7767-4a50-a04d-acd6cfb9503c`)
 - [ ] **Stop the Presses!** (`2ce8e895-4c3f-4624-a5e7-6e911cb346e1`)
+
+#### Shadowland (100% Complete) ✅
+- [x] **Shadows in the Night** (`5192debf-5c1a-4c4a-b40a-219333fb1747`)
+- [x] **Shadow Labyrinth** (`e9e0bd46-428d-4599-835e-2e3b148df684`)
+- [x] **Heart of Shadow** (`39366d43-85ca-4209-af92-b2d308fba546`)

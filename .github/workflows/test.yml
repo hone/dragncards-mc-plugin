@@ -17,6 +17,10 @@ jobs:
       - uses: actions-rs/toolchain@v1
         with:
           toolchain: stable
+      - name: Build Offline Artifacts
+        run: |
+          cargo run -- database --offline
+          cargo run -- decks --offline
       - name: Run Tests
         run: cargo test
 

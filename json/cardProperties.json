@@ -1,5 +1,6 @@
 {
   "cardProperties": {
-    "boost": {"type": "boolean", "default": false}
+    "boost": {"type": "boolean", "default": false},
+    "onDiscardActionList": {"type": "string", "default": null}
   }
 }

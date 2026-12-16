@@ -920,6 +920,11 @@
             ]
           ],
           [
+            "DEFINE",
+            "$VILLAIN_CARD",
+            null
+          ],
+          [
             "FOR_EACH_VAL",
             "$CARD_ID",
             "$GAME.groupById.sharedVillain.parentCardIds",
@@ -966,6 +971,11 @@
                     "EQUAL",
                     "$VILLAIN_CARD.sides.A.stage",
                     "A"
+                  ],
+                  [
+                    "EQUAL",
+                    "$VILLAIN_CARD.sides.B.type",
+                    "Villain"
                   ],
                   [
                     "EQUAL",
@@ -4835,6 +4845,156 @@
             [
               "MOJO_END_TURN_MILL",
               "$THIS.currentFace.stage",
+              "$PLAYER_N"
+            ]
+          ]
+        }
+      },
+      "808c4d4b-491b-5332-9372-16fa15967b68": {
+        "ability": {
+          "B": [
+            [
+              "ACTION_LIST",
+              "shadowsInTheNightFlipVillain"
+            ]
+          ]
+        }
+      },
+      "7f2a1a10-4dfe-5a1f-993d-46c2a1b09a1a": {
+        "ability": {
+          "B": [
+            [
+              "ACTION_LIST",
+              "shadowsInTheNightFlipVillain"
+            ]
+          ]
+        }
+      },
+      "2ce1d3ce-bcfc-5591-b4de-a3a8f5d03d69": {
+        "ability": {
+          "A": [
+            [
+              "ACTION_LIST",
+              "shadowLabyrinthRevealProtege"
+            ]
+          ]
+        },
+        "rules": {
+          "chamberOfVileSecretsEnteredPlay": {
+            "type": "trigger",
+            "listenTo": [
+              "/cardById/$THIS_ID/inPlay"
+            ],
+            "condition": [
+              "AND",
+              [
+                "EQUAL",
+                "$THIS.inPlay",
+                true
+              ],
+              [
+                "OR",
+                [
+                  "EQUAL",
+                  [
+                    "PREV",
+                    "$THIS.inPlay"
+                  ],
+                  false
+                ],
+                [
+                  "EQUAL",
+                  [
+                    "PREV",
+                    "$THIS.inPlay"
+                  ],
+                  null
+                ]
+              ],
+              [
+                "EQUAL",
+                "$THIS.groupId",
+                "sharedMainScheme"
+              ]
+            ],
+            "then": [
+              [
+                "ACTION_LIST",
+                "shadowLabyrinthRevealProtege"
+              ]
+            ]
+          }
+        }
+      },
+      "904b92f7-3bf4-55b0-9013-59e4a653be6a": {
+        "ability": {
+          "A": [
+            [
+              "VAR",
+              "$CORRIDORS",
+              [
+                "ONE_CARD",
+                "$CARD",
+                [
+                  "AND",
+                  [
+                    "EQUAL",
+                    "$CARD.databaseId",
+                    "4f1e9d17-d767-5788-b926-1ad31573db01"
+                  ],
+                  [
+                    "EQUAL",
+                    "$CARD.groupId",
+                    "sharedVillain"
+                  ]
+                ]
+              ]
+            ],
+            [
+              "COND",
+              [
+                "DEFINED",
+                "$CORRIDORS"
+              ],
+              [
+                [
+                  "SHUFFLE_TOP_N_CARDS",
+                  "sharedEncounterDeck",
+                  "sharedEncounter2Deck",
+                  2
+                ]
+              ],
+              true,
+              [
+                [
+                  "DEAL_ENCOUNTER_CARD",
+                  true,
+                  "sharedEncounter2Deck",
+                  "$PLAYER_N"
+                ]
+              ]
+            ]
+          ]
+        }
+      },
+      "6367c1a8-8e45-5f32-a3eb-1ad6e35bed08": {
+        "ability": {
+          "A": [
+            [
+              "MOVE_STACKS",
+              "sharedEncounter2Discard",
+              "sharedEncounter2Deck"
+            ],
+            [
+              "SHUFFLE_TOP_N_CARDS",
+              "sharedEncounterDeck",
+              "sharedEncounter2Deck",
+              3
+            ],
+            [
+              "DEAL_ENCOUNTER_CARD",
+              true,
+              "sharedEncounter2Deck",
               "$PLAYER_N"
             ]
           ]

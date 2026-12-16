@@ -2671,6 +2671,92 @@
           ]
         }
       ]
+    },
+    "shadowlandDarkProtegePrompt": {
+      "args": [
+        "$PLAYER",
+        "$POST_SELECT_ACTION_LIST"
+      ],
+      "message": "Dark Protégé setup: Choose a Dark Protégé villain (or Random). Its 5 linked cards will be shuffled into the encounter deck.",
+      "options": [
+        {
+          "label": "Random",
+          "hotkey": "1",
+          "code": [
+            [
+              "SHADOWLAND_SELECT_DARK_PROTEGE",
+              "random",
+              "$POST_SELECT_ACTION_LIST"
+            ]
+          ]
+        },
+        {
+          "label": "Archpriestess",
+          "hotkey": "2",
+          "code": [
+            [
+              "SHADOWLAND_SELECT_DARK_PROTEGE",
+              "e50e280b-117d-513f-b748-7c90ce17cad8",
+              "$POST_SELECT_ACTION_LIST"
+            ]
+          ]
+        },
+        {
+          "label": "Daredevil",
+          "hotkey": "3",
+          "code": [
+            [
+              "SHADOWLAND_SELECT_DARK_PROTEGE",
+              "83825da9-eb57-51de-a1e3-37067a316361",
+              "$POST_SELECT_ACTION_LIST"
+            ]
+          ]
+        },
+        {
+          "label": "Elektra",
+          "hotkey": "4",
+          "code": [
+            [
+              "SHADOWLAND_SELECT_DARK_PROTEGE",
+              "fc16a2c1-c541-5565-9571-a84cfef733fb",
+              "$POST_SELECT_ACTION_LIST"
+            ]
+          ]
+        },
+        {
+          "label": "Gorgon",
+          "hotkey": "5",
+          "code": [
+            [
+              "SHADOWLAND_SELECT_DARK_PROTEGE",
+              "4a22b4b3-428f-5cc3-a712-c799686a20f2",
+              "$POST_SELECT_ACTION_LIST"
+            ]
+          ]
+        },
+        {
+          "label": "Lady Bullseye",
+          "hotkey": "6",
+          "code": [
+            [
+              "SHADOWLAND_SELECT_DARK_PROTEGE",
+              "3a598823-08d7-556b-a7b0-e08e76ac5b0b",
+              "$POST_SELECT_ACTION_LIST"
+            ]
+          ]
+        },
+        {
+          "label": "White Tiger",
+          "hotkey": "7",
+          "code": [
+            [
+              "SHADOWLAND_SELECT_DARK_PROTEGE",
+              "5611808a-5dee-522d-b98f-0c3d215f224c",
+              "$POST_SELECT_ACTION_LIST"
+            ]
+          ]
+        }
+      ]
     }
   }
 }

@@ -91,6 +91,21 @@
         [
           "COND",
           [
+            "AND",
+            "$DISCARD_CARD.inPlay",
+            [
+              "NOT_EQUAL",
+              "$DISCARD_CARD.onDiscardActionList",
+              null
+            ]
+          ],
+          [
+            [
+              "ACTION_LIST",
+              "$DISCARD_CARD.onDiscardActionList"
+            ]
+          ],
+          [
             "EQUAL",
             "$DISCARD_CARD.sides.A.set",
             "Sense Deck"
@@ -1114,17 +1129,17 @@
           "COND",
           [
             "NOT_EQUAL",
-            "$CARD.sides.A.hitPointsFixed",
+            "$CARD.currentFace.hitPointsFixed",
             null
           ],
           [
             "UPDATE_VAR",
             "$HIT_POINTS",
-            "$CARD.sides.A.hitPointsFixed"
+            "$CARD.currentFace.hitPointsFixed"
           ],
           [
             "NOT_EQUAL",
-            "$CARD.sides.A.hitPointsScaling",
+            "$CARD.currentFace.hitPointsScaling",
             null
           ],
           [
@@ -1132,7 +1147,7 @@
             "$HIT_POINTS",
             [
               "MULTIPLY",
-              "$CARD.sides.A.hitPointsScaling",
+              "$CARD.currentFace.hitPointsScaling",
               "$GAME.numPlayers"
             ]
           ]
@@ -2907,6 +2922,294 @@
             [
               "LOG",
               "Mojo (Forced Response): {{$GAME.playerInfo.$TARGET_PLAYER.alias}} is not in Hero form; skipping."
+            ]
+          ]
+        ]
+      ]
+    },
+    "SHUFFLE_TOP_N_CARDS": {
+      "args": [
+        "$SOURCE_GROUP_ID",
+        "$DEST_GROUP_ID",
+        "$COUNT"
+      ],
+      "code": [
+        [
+          "VAR",
+          "$AVAILABLE",
+          [
+            "LENGTH",
+            "$GAME.groupById.$SOURCE_GROUP_ID.stackIds"
+          ]
+        ],
+        [
+          "COND",
+          [
+            "OR",
+            [
+              "LESS_EQUAL",
+              "$COUNT",
+              0
+            ],
+            [
+              "EQUAL",
+              "$AVAILABLE",
+              0
+            ]
+          ],
+          [
+            "LOG",
+            "No cards moved from {{$GAME.groupById.$SOURCE_GROUP_ID.label}} to {{$GAME.groupById.$DEST_GROUP_ID.label}}."
+          ],
+          true,
+          [
+            [
+              "VAR",
+              "$TO_MOVE",
+              [
+                "MIN",
+                [
+                  "LIST",
+                  "$COUNT",
+                  "$AVAILABLE"
+                ]
+              ]
+            ],
+            [
+              "MOVE_STACKS",
+              "$SOURCE_GROUP_ID",
+              "$DEST_GROUP_ID",
+              "$TO_MOVE",
+              "shuffle"
+            ],
+            [
+              "VAR",
+              "$REMAINING",
+              [
+                "LENGTH",
+                "$GAME.groupById.$SOURCE_GROUP_ID.stackIds"
+              ]
+            ],
+            [
+              "LOG",
+              "Shuffled {{$TO_MOVE}} card(s) from {{$GAME.groupById.$SOURCE_GROUP_ID.label}} into {{$GAME.groupById.$DEST_GROUP_ID.label}} ({{$REMAINING}} remaining)."
+            ]
+          ]
+        ]
+      ]
+    },
+    "SHADOWLAND_SELECT_DARK_PROTEGE": {
+      "args": [
+        "$VILLAIN_DB_ID",
+        "$POST_SELECT_ACTION_LIST"
+      ],
+      "code": [
+        [
+          "VAR",
+          "$LINKED_BY_VILLAIN",
+          {
+            "e50e280b-117d-513f-b748-7c90ce17cad8": [
+              "f34cc38c-a3d7-5553-a9a1-9408e95ac2de",
+              "2f13b64f-6033-5059-a6b4-87ec87bb76f6",
+              "7b9c76a2-9879-5d37-9b71-4b9a88c932fd",
+              "54eff049-7c38-5662-ad97-a21e8b2ff216",
+              "d0fa600e-c6f1-560d-a9b6-2cab43a2494b"
+            ],
+            "83825da9-eb57-51de-a1e3-37067a316361": [
+              "f34cc38c-a3d7-5553-a9a1-9408e95ac2de",
+              "ffd97c5e-58e9-50f0-8da5-c07da07ab7dd",
+              "7b9c76a2-9879-5d37-9b71-4b9a88c932fd",
+              "afd7172c-e914-5c36-ba01-f3193f9f1bbd",
+              "a614bf2d-32bf-5550-9458-3846e61fb845"
+            ],
+            "fc16a2c1-c541-5565-9571-a84cfef733fb": [
+              "4a3ca909-01d1-5562-ae20-db8fd710a836",
+              "ffd97c5e-58e9-50f0-8da5-c07da07ab7dd",
+              "7b9c76a2-9879-5d37-9b71-4b9a88c932fd",
+              "54eff049-7c38-5662-ad97-a21e8b2ff216",
+              "a614bf2d-32bf-5550-9458-3846e61fb845"
+            ],
+            "4a22b4b3-428f-5cc3-a712-c799686a20f2": [
+              "f34cc38c-a3d7-5553-a9a1-9408e95ac2de",
+              "ba18bd46-da41-54b6-b6f4-9771bb7002f5",
+              "2f13b64f-6033-5059-a6b4-87ec87bb76f6",
+              "afd7172c-e914-5c36-ba01-f3193f9f1bbd",
+              "d0fa600e-c6f1-560d-a9b6-2cab43a2494b"
+            ],
+            "3a598823-08d7-556b-a7b0-e08e76ac5b0b": [
+              "4a3ca909-01d1-5562-ae20-db8fd710a836",
+              "ba18bd46-da41-54b6-b6f4-9771bb7002f5",
+              "ffd97c5e-58e9-50f0-8da5-c07da07ab7dd",
+              "afd7172c-e914-5c36-ba01-f3193f9f1bbd",
+              "d0fa600e-c6f1-560d-a9b6-2cab43a2494b"
+            ],
+            "5611808a-5dee-522d-b98f-0c3d215f224c": [
+              "4a3ca909-01d1-5562-ae20-db8fd710a836",
+              "ba18bd46-da41-54b6-b6f4-9771bb7002f5",
+              "2f13b64f-6033-5059-a6b4-87ec87bb76f6",
+              "54eff049-7c38-5662-ad97-a21e8b2ff216",
+              "a614bf2d-32bf-5550-9458-3846e61fb845"
+            ]
+          }
+        ],
+        [
+          "VAR",
+          "$PROTEGE_IDS",
+          [
+            "MAP_KEYS_TO_LIST",
+            "$LINKED_BY_VILLAIN"
+          ]
+        ],
+        [
+          "VAR",
+          "$CHOSEN_DB_ID",
+          "$VILLAIN_DB_ID"
+        ],
+        [
+          "COND",
+          [
+            "EQUAL",
+            "$CHOSEN_DB_ID",
+            "random"
+          ],
+          [
+            [
+              "VAR",
+              "$RAND_IDX",
+              [
+                "RANDOM_INT",
+                0,
+                5
+              ]
+            ],
+            [
+              "UPDATE_VAR",
+              "$CHOSEN_DB_ID",
+              "$PROTEGE_IDS.[$RAND_IDX]"
+            ]
+          ]
+        ],
+        [
+          "VAR",
+          "$LINKED_IDS",
+          "$LINKED_BY_VILLAIN.$CHOSEN_DB_ID"
+        ],
+        [
+          "VAR",
+          "$DP_CARDS",
+          [
+            "FILTER_CARDS",
+            "$CARD",
+            [
+              "EQUAL",
+              "$CARD.sides.A.set",
+              "Dark Protégé"
+            ]
+          ]
+        ],
+        [
+          "VAR",
+          "$CHOSEN_CARD_ID",
+          null
+        ],
+        [
+          "VAR",
+          "$CHOSEN_NAME",
+          ""
+        ],
+        [
+          "FOR_EACH_VAL",
+          "$CARD",
+          "$DP_CARDS",
+          [
+            [
+              "COND",
+              [
+                "EQUAL",
+                "$CARD.sides.A.type",
+                "Villain"
+              ],
+              [
+                [
+                  "COND",
+                  [
+                    "EQUAL",
+                    "$CARD.databaseId",
+                    "$CHOSEN_DB_ID"
+                  ],
+                  [
+                    [
+                      "UPDATE_VAR",
+                      "$CHOSEN_CARD_ID",
+                      "$CARD.id"
+                    ],
+                    [
+                      "UPDATE_VAR",
+                      "$CHOSEN_NAME",
+                      "$CARD.sides.A.name"
+                    ]
+                  ],
+                  true,
+                  [
+                    "DELETE_CARD",
+                    "$CARD.id"
+                  ]
+                ]
+              ],
+              true,
+              [
+                [
+                  "COND",
+                  [
+                    "IN_LIST",
+                    "$LINKED_IDS",
+                    "$CARD.databaseId"
+                  ],
+                  [
+                    "MOVE_CARD",
+                    "$CARD.id",
+                    "sharedEncounterDeck",
+                    -1
+                  ],
+                  true,
+                  [
+                    "DELETE_CARD",
+                    "$CARD.id"
+                  ]
+                ]
+              ]
+            ]
+          ]
+        ],
+        [
+          "SHUFFLE_GROUP",
+          "sharedEncounterDeck"
+        ],
+        [
+          "MOVE_CARD",
+          "$CHOSEN_CARD_ID",
+          "sharedOutOfPlay",
+          -1
+        ],
+        [
+          "SET",
+          "/cardById/$CHOSEN_CARD_ID/currentSide",
+          "A"
+        ],
+        [
+          "LOG",
+          "Setup (Dark Protégé): Selected {{$CHOSEN_NAME}} and shuffled its 5 linked cards into the encounter deck."
+        ],
+        [
+          "COND",
+          [
+            "DEFINED",
+            "$POST_SELECT_ACTION_LIST"
+          ],
+          [
+            [
+              "ACTION_LIST",
+              "$POST_SELECT_ACTION_LIST"
             ]
           ]
         ]
