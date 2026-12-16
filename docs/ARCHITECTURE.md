@@ -24,7 +24,7 @@ dragncards-mc-plugin/
 │   ├── rules.rs                     # Card text regex/keyword parsers (`ScalingNumber`, `Icon`, modifiers)
 │   ├── dragncards/                  # Output models & deck builders (`database.rs`, `decks.rs`, leaders)
 │   └── local/                       # Local TSV card and TOML deck ingestion
-├── tests/                           # Integration & spec contract tests (`shadowland_contract.rs`, etc.)
+├── tests/                           # Integration & spec contract tests (`common/mod.rs`, `iron_fist_contract.rs`, `shadowland_contract.rs`)
 ├── json/                            # DragnCards plugin definition, automation, and generated deck menus
 ├── fixtures/
 │   ├── cerebro/                     # Offline Cerebro API snapshots (`cards.json`, `packs.json`, `sets.json`)
@@ -42,7 +42,7 @@ dragncards-mc-plugin/
 ## 4. DragnCards Plugin Definition (`json/`)
 - **Core Game Definition:** `json/gameDefinition.json`, `json/groups.json`, `json/layouts.json`, `json/cardProperties.json` (including `onDiscardActionList` for generic in-play `DISCARD_CARD` hooks), `json/faceProperties.json`, `json/cardTypes.json`, `json/tokens.json`, `json/phases.json`, `json/steps.json`, and `json/hotkeys.json` define tabletop zones, card schemas, phases, and controls.
 - **Automation & Scripting Layer:**
-  - `json/functions.json`: Pure and coordinating DragnLang functions (e.g., `LOAD_MODE_CARDS`, `LOAD_MODE`, `DISCARD_UNTIL`, `SHUFFLE_TOP_N_CARDS`, `SET_VILLAIN_HEALTH` reading `$CARD.currentFace`, `TOGGLE_PLAYER_DECK_2`). Snapshotted into game state at room creation.
+  - `json/functions.json`: Pure and coordinating DragnLang functions (e.g., `LOAD_MODE_CARDS`, `LOAD_MODE`, `DISCARD_UNTIL` with empty-source-deck guard, `SHUFFLE_TOP_N_CARDS`, `SET_VILLAIN_HEALTH` reading `$CARD.currentFace`, `TOGGLE_PLAYER_DECK_2`). Snapshotted into game state at room creation.
   - `json/actionLists.json`: Named action lists looked up live from `gameDef` at runtime.
   - `json/prompts.json`: Interactive player choice dialogs (e.g., scenario modular selection prompts).
   - `json/automation.json`: Card-specific abilities (`Shift+A`), deck-load triggers (`starting`, `Sense Deck`), and generic hand-size/HP state triggers.
