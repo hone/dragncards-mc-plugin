@@ -1,3 +1,4 @@
+pub mod audit;
 pub mod cerebro;
 pub mod cli;
 pub mod dragncards;

@@ -5,7 +5,7 @@ const CARDS_API: &str = "https://marvelcdb.com/api/public/cards/?encounter=1";
 #[allow(dead_code)]
 const PACKS_API: &str = "https://marvelcdb.com/api/public/packs";
 
-#[derive(Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 #[allow(dead_code)]
 pub struct Card {
     pub name: String,
@@ -29,7 +29,7 @@ pub struct Pack {
     pub id: u32,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TypeCode {
     Hero,

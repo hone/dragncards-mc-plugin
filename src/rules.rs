@@ -209,6 +209,66 @@ pub enum CardType {
     Villain,
 }
 
+impl CardType {
+    /// Returns `true` for card types that are single-sided by default (excluding identities, main schemes, villains, leaders, and environments).
+    pub fn is_single_sided(&self) -> bool {
+        match self {
+            CardType::Ally
+            | CardType::Attachment
+            | CardType::Event
+            | CardType::EvidenceMeans
+            | CardType::EvidenceMotive
+            | CardType::EvidenceOpportunity
+            | CardType::Minion
+            | CardType::Obligation
+            | CardType::PlayerSideScheme
+            | CardType::Resource
+            | CardType::SideScheme
+            | CardType::Support
+            | CardType::Treachery
+            | CardType::Upgrade => true,
+            CardType::AlterEgo
+            | CardType::Deterrence
+            | CardType::Environment
+            | CardType::Hero
+            | CardType::Leader
+            | CardType::MainScheme
+            | CardType::Sign
+            | CardType::Villain => false,
+        }
+    }
+}
+
+impl fmt::Display for CardType {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let label = match self {
+            CardType::Ally => "Ally",
+            CardType::AlterEgo => "Alter-Ego",
+            CardType::Attachment => "Attachment",
+            CardType::Deterrence => "Deterrence",
+            CardType::Environment => "Environment",
+            CardType::Event => "Event",
+            CardType::EvidenceMeans => "Evidence - Means",
+            CardType::EvidenceMotive => "Evidence - Motive",
+            CardType::EvidenceOpportunity => "Evidence - Opportunity",
+            CardType::Hero => "Hero",
+            CardType::Leader => "Leader",
+            CardType::MainScheme => "Main Scheme",
+            CardType::Minion => "Minion",
+            CardType::Obligation => "Obligation",
+            CardType::PlayerSideScheme => "Player Side Scheme",
+            CardType::Resource => "Resource",
+            CardType::SideScheme => "Side Scheme",
+            CardType::Sign => "Sign",
+            CardType::Support => "Support",
+            CardType::Treachery => "Treachery",
+            CardType::Upgrade => "Upgrade",
+            CardType::Villain => "Villain",
+        };
+        f.write_str(label)
+    }
+}
+
 lazy_static! {
     static ref HERO_HAND_SIZE_PATTERNS: [Regex; 3] = [
         Regex::new(r"(?i)(?:you\s+get|your\s+hero\s+gets)\s+([+-]\d+)\s+hand\s+size\s+while\s+(?:you\s+are\s+)?in\s+hero\s+form").unwrap(),
@@ -848,5 +908,20 @@ mod tests {
             card_type: Some(CardType::Attachment),
         };
         assert_eq!(defeat_hydra.identity_hit_points_modifier(), None);
+    }
+
+    #[test]
+    fn test_card_type_display_matches_serde_labels() {
+        for variant in [
+            CardType::AlterEgo,
+            CardType::MainScheme,
+            CardType::PlayerSideScheme,
+            CardType::SideScheme,
+            CardType::EvidenceMeans,
+            CardType::Upgrade,
+        ] {
+            let serialized = serde_json::to_value(&variant).unwrap();
+            assert_eq!(variant.to_string(), serialized.as_str().unwrap());
+        }
     }
 }

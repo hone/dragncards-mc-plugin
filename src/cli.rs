@@ -1,3 +1,4 @@
+pub mod audit;
 pub mod common;
 pub mod database;
 pub mod decks;
@@ -11,4 +12,5 @@ pub enum DragncardsMcCli {
     // Build Database of cards
     Database(database::DatabaseArgs),
     Decks(decks::DecksArgs),
+    Audit(audit::AuditArgs),
 }

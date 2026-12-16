@@ -10,5 +10,8 @@ async fn main() {
         DragncardsMcCli::Decks(args) => {
             cli::decks::execute(args).await;
         }
+        DragncardsMcCli::Audit(args) => {
+            cli::audit::execute(args).await;
+        }
     }
 }

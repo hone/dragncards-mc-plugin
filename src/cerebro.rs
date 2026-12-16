@@ -10,7 +10,7 @@ const PACKS_API: &str = "https://cerebro-beta-bot.herokuapp.com/packs";
 const CARDS_API: &str = "https://cerebro-beta-bot.herokuapp.com/cards";
 const SETS_API: &str = "https://cerebro-beta-bot.herokuapp.com/sets";
 
-#[derive(Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "PascalCase")]
 #[allow(dead_code)]
 pub struct Pack {
@@ -25,7 +25,7 @@ pub struct Pack {
     pub number: String,
 }
 
-#[derive(Deserialize, PartialEq)]
+#[derive(Clone, Debug, Deserialize, PartialEq)]
 pub enum PackType {
     #[serde(rename = "Campaign Expansion")]
     CampaignExpansion,

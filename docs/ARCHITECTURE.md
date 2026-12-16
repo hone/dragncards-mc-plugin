@@ -6,6 +6,7 @@ This project is a plugin for the DragnCards virtual tabletop platform enabling *
 ## 2. Repository Layout
 ```text
 dragncards-mc-plugin/
+├── .agents/skills/pack-intake/      # Repo-local skill for Stage 1 pack card triage (`SKILL.md`)
 ├── AGENTS.md                        # Repo-level agent rules and invariants
 ├── Cargo.toml                       # Rust binary crate (`dragncards-mc`)
 ├── Makefile                         # Fixture refresh (`cerebro`, `marvelcdb`) and `lint`
@@ -17,14 +18,15 @@ dragncards-mc-plugin/
 ├── src/
 │   ├── lib.rs                       # Library root exposing crate modules to `main.rs` and `tests/`
 │   ├── main.rs                      # Thin tokio entrypoint dispatching `clap` subcommands
-│   ├── cli.rs                       # `DragncardsMcCli` (`database`, `decks`)
-│   ├── cli/                         # Subcommand handlers (`common.rs`, `database.rs`, `decks.rs`)
+│   ├── audit.rs                     # Pure pack-ingestion audit rules (A–D), pack resolver, and card dump formatting
+│   ├── cli.rs                       # `DragncardsMcCli` (`database`, `decks`, `audit`)
+│   ├── cli/                         # Subcommand handlers (`common.rs`, `database.rs`, `decks.rs`, `audit.rs`)
 │   ├── cerebro.rs                   # Cerebro API client & offline fixture loader (`SetType::Special`, etc.)
 │   ├── marvelcdb.rs                 # MarvelCDB encounter card data loader
 │   ├── rules.rs                     # Card text regex/keyword parsers (`ScalingNumber`, `Icon`, modifiers)
 │   ├── dragncards/                  # Output models & deck builders (`database.rs`, `decks.rs`, leaders)
 │   └── local/                       # Local TSV card and TOML deck ingestion
-├── tests/                           # Integration & spec contract tests (`common/mod.rs`, `iron_fist_contract.rs`, `shadowland_contract.rs`)
+├── tests/                           # Integration & spec contract tests (`common/mod.rs`, `iron_fist_contract.rs`, `new_pack_audit_contract.rs`, `shadowland_contract.rs`)
 ├── json/                            # DragnCards plugin definition, automation, and generated deck menus
 ├── fixtures/
 │   ├── cerebro/                     # Offline Cerebro API snapshots (`cards.json`, `packs.json`, `sets.json`)
@@ -37,6 +39,7 @@ dragncards-mc-plugin/
 ## 3. Rust CLI & Data Pipeline (`src/`)
 - **`dragncards-mc database` ([database.rs](../src/cli/database.rs)):** Loads official cards via [common.rs](../src/cli/common.rs) from the Cerebro API (or `--offline` snapshots in `fixtures/cerebro/`) merged with optional `--local` TSV files (`src/local/`), transforms each card into `dragncards::database::Card`, optionally downloads card images, and writes `marvelcdb.tsv`.
 - **`dragncards-mc decks` ([decks.rs](../src/cli/decks.rs)):** Builds `json/preBuiltDecks.json` and `json/deckMenu.json` (both gitignored) for scenarios, modular sets, special sets (`SetType::Special`, built for `requires` bundles and omitted from `deckMenu.json`), campaign sets, core-set hero decks, Civil War / Synthezoid Smackdown Leader decks, and Daredevil's Sense Deck (`playerNDeck2`), merging per-scenario setup hooks from `fixtures/post_load_action_list/<set-uuid>.json` and inspecting `set.requires` when deciding `["LOAD_MODE"]`.
+- **`dragncards-mc audit` ([cli/audit.rs](../src/cli/audit.rs), [audit.rs](../src/audit.rs)):** Evaluates four deterministic ingestion checks over Cerebro + MarvelCDB + compiled `DragnCard` outputs — Rule A (identity hand-size/HP modifier coverage), Rule B (lettered-ID `database_id` collisions & unpaired single-sided `CardBack::MultiSided`), Rule C (MarvelCDB parity), and Rule D (unhandled `Linked (...)` cards & `Supplementary`/`Special` sets) — with `--offline`, `--pack <query>`, `--cards`, and `--strict`. Used by the repo-local [pack-intake skill](../.agents/skills/pack-intake/SKILL.md) during Stage 1 pack RFC triage.
 - **Rules & Keyword Extraction ([rules.rs](../src/rules.rs)):** Parses scaling values (`ScalingNumber`), encounter icons (`Icon`), keywords (`Permanent.`, `Starting.`, `Toughness`), identity HP modifiers, and hero/alter-ego/global hand-size modifiers.
 
 ## 4. DragnCards Plugin Definition (`json/`)

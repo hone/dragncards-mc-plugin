@@ -4,7 +4,7 @@ use crate::{
     rules::{Acceleration, CardRules, CardType, Classification, Icon, ScalingNumber},
 };
 use serde::Serialize;
-use std::collections::HashMap;
+use std::{collections::HashMap, fmt};
 use uuid::Uuid;
 
 const AIM_INTERFERENCE_ID_BASE: &'static str = "50184";
@@ -196,6 +196,17 @@ pub enum CardBack {
     Encounter,
     Player,
     Villain,
+}
+
+impl fmt::Display for CardBack {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            CardBack::MultiSided => write!(f, "multi_sided"),
+            CardBack::Encounter => write!(f, "encounter"),
+            CardBack::Player => write!(f, "player"),
+            CardBack::Villain => write!(f, "villain"),
+        }
+    }
 }
 
 pub fn uuid(code: &str) -> Uuid {
