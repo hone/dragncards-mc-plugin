@@ -19,6 +19,10 @@ This repository builds the *Marvel Champions* plugin for DragnCards:
 
 ## DragnCards & DragnLang Invariants
 * **No nested dotted paths in `{{...}}`:** Never nest a dotted expression inside another dotted variable path (e.g. `{{$GAME.playerInfo.$GAME.firstPlayer.alias}}` splits on `.` and crashes Elixir `String.starts_with?/2`). Always bind a flat scalar variable first (`["VAR", "$FP", "$GAME.firstPlayer"]`), then interpolate `{{$GAME.playerInfo.$FP.alias}}`.
+* **Wrap literal arrays in `["LIST", ...]`:** DragnLang executes any non-empty JSON array whose first element is not a list as a function call (e.g., passing `[{...}]` to `SET` crashes trying to call the map as a function). Wrap literal arrays in `["LIST", ...]`.
+* **Check optional variables with `DEFINED` and clear with `null`:** `EQUAL` raises on undefined `$VAR`s, and `DEFINED` treats only `null` as undefined (`false` is still defined). Guard optional flags with `["DEFINED", "$FLAG"]` and clear them with `["DEFINE", "$FLAG", null]`.
+* **Quote `"/"`-prefixed string literals with `["POINTER", ...]`:** `Evaluate` splits any evaluated string starting with `"/"` into a path array (e.g., `"/official/63012B.jpg"` becomes `["official", "63012B.jpg"]`, crashing frontend `.startsWith()`). Wrap non-path strings starting with `"/"` in `["POINTER", "/..."]`.
+* **Never iterate nested lists in `FOR_EACH_VAL`:** `FOR_EACH_VAL` re-evaluates each element via `VAR`, so iterating a list of lists executes each inner list as a function call. Use `FOR_EACH_KEY_VAL` over a plain JSON object (or iterate maps/strings) instead.
 * **`functions` vs. `actionLists`:** `json/functions.json` is snapshotted into game state at room creation, whereas `json/actionLists.json` is looked up live from `gameDef`.
 * **Shared modular sets:** Keep shared modular sets (e.g., MojoMania genre sets) free of scenario-specific `postLoadActionList` rules.
 * **Engine verification:** When present, inspect the local untracked `dragncards/` checkout to verify DragnCards engine behavior instead of guessing.
