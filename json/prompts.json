@@ -75,6 +75,76 @@
           "hotkey": "1",
           "code": [
             [
+              "VAR",
+              "$VICTORY_CARD",
+              "$GAME.cardById.$CARD_ID"
+            ],
+            [
+              "VAR",
+              "$IS_DOUBLE_CROSS",
+              [
+                "OR",
+                [
+                  "EQUAL",
+                  "$VICTORY_CARD.databaseId",
+                  "09b3c96c-7510-5a35-b581-f325e8af9f5b"
+                ],
+                [
+                  "AND",
+                  [
+                    "EQUAL",
+                    "$VICTORY_CARD.sides.A.name",
+                    "Double-Cross"
+                  ],
+                  [
+                    "EQUAL",
+                    "$VICTORY_CARD.sides.A.type",
+                    "Player Side Scheme"
+                  ]
+                ]
+              ]
+            ],
+            [
+              "VAR",
+              "$EXISTING_DC",
+              [
+                "LENGTH",
+                [
+                  "FILTER_CARDS",
+                  "$CARD",
+                  [
+                    "AND",
+                    [
+                      "EQUAL",
+                      "$CARD.groupId",
+                      "sharedVictoryDisplay"
+                    ],
+                    [
+                      "OR",
+                      [
+                        "EQUAL",
+                        "$CARD.databaseId",
+                        "09b3c96c-7510-5a35-b581-f325e8af9f5b"
+                      ],
+                      [
+                        "AND",
+                        [
+                          "EQUAL",
+                          "$CARD.sides.A.name",
+                          "Double-Cross"
+                        ],
+                        [
+                          "EQUAL",
+                          "$CARD.sides.A.type",
+                          "Player Side Scheme"
+                        ]
+                      ]
+                    ]
+                  ]
+                ]
+              ]
+            ],
+            [
               "SET",
               "/cardById/$CARD_ID/rotation",
               0
@@ -93,6 +163,22 @@
             [
               "LOG",
               "{{$GAME.playerInfo.$PLAYER.alias}} placed {{$GAME.cardById.$CARD_ID.currentFace.name}} in the Victory Display."
+            ],
+            [
+              "COND",
+              [
+                "AND",
+                "$IS_DOUBLE_CROSS",
+                [
+                  "EQUAL",
+                  "$EXISTING_DC",
+                  0
+                ]
+              ],
+              [
+                "ACTION_LIST",
+                "doubleCrossShuffleTreacheries"
+              ]
             ]
           ]
         },
@@ -124,6 +210,200 @@
             [
               "LOG",
               "{{$GAME.playerInfo.$PLAYER.alias}} discarded {{$DISC_CARD.currentFace.name}} to the discard pile."
+            ]
+          ]
+        }
+      ]
+    },
+    "elektraNinjaDiscardChoice": {
+      "args": [
+        "$PLAYER",
+        "$CARD_ID",
+        "$OWNER"
+      ],
+      "message": "This Ninja card was discarded from play. Where would you like to place it?",
+      "options": [
+        {
+          "label": "Shuffle into Ninja Deck",
+          "hotkey": "1",
+          "code": [
+            [
+              "VAR",
+              "$DISC_CARD",
+              "$GAME.cardById.$CARD_ID"
+            ],
+            [
+              "VAR",
+              "$CARD_NAME",
+              "$DISC_CARD.sides.A.name"
+            ],
+            [
+              "VAR",
+              "$NINJA_DECK_ID",
+              "{{$OWNER}}Deck2"
+            ],
+            [
+              "SET",
+              "/cardById/$CARD_ID/rotation",
+              0
+            ],
+            [
+              "SET",
+              "/cardById/$CARD_ID/tokens",
+              {}
+            ],
+            [
+              "MOVE_CARD",
+              "$CARD_ID",
+              "$NINJA_DECK_ID",
+              0
+            ],
+            [
+              "SHUFFLE_GROUP",
+              "$NINJA_DECK_ID"
+            ],
+            [
+              "VAR",
+              "$REMAINING",
+              [
+                "LENGTH",
+                "$GAME.groupById.$NINJA_DECK_ID.stackIds"
+              ]
+            ],
+            [
+              "LOG",
+              "{{$GAME.playerInfo.$PLAYER.alias}} shuffled {{$CARD_NAME}} into the Ninja deck ({{$REMAINING}} remaining)."
+            ]
+          ]
+        },
+        {
+          "label": "Discard to Encounter Discard",
+          "hotkey": "2",
+          "code": [
+            [
+              "VAR",
+              "$DISC_CARD",
+              "$GAME.cardById.$CARD_ID"
+            ],
+            [
+              "VAR",
+              "$CARD_NAME",
+              "$DISC_CARD.sides.A.name"
+            ],
+            [
+              "SET",
+              "/cardById/$CARD_ID/rotation",
+              0
+            ],
+            [
+              "SET",
+              "/cardById/$CARD_ID/tokens",
+              {}
+            ],
+            [
+              "MOVE_CARD",
+              "$CARD_ID",
+              "sharedEncounterDiscard",
+              0
+            ],
+            [
+              "LOG",
+              "{{$GAME.playerInfo.$PLAYER.alias}} discarded {{$CARD_NAME}} to the encounter discard pile."
+            ]
+          ]
+        }
+      ]
+    },
+    "discardOrShuffleIntoDeckChoice": {
+      "args": [
+        "$PLAYER",
+        "$CARD_ID"
+      ],
+      "message": "Where would you like to place this card?",
+      "options": [
+        {
+          "label": "Shuffle into Deck",
+          "hotkey": "1",
+          "code": [
+            [
+              "VAR",
+              "$DISC_CARD",
+              "$GAME.cardById.$CARD_ID"
+            ],
+            [
+              "VAR",
+              "$CARD_NAME",
+              "$DISC_CARD.sides.A.name"
+            ],
+            [
+              "VAR",
+              "$DECK_GROUP_ID",
+              "$DISC_CARD.deckGroupId"
+            ],
+            [
+              "VAR",
+              "$DECK_LABEL",
+              "$GAME.groupById.$DECK_GROUP_ID.label"
+            ],
+            [
+              "SET",
+              "/cardById/$CARD_ID/rotation",
+              0
+            ],
+            [
+              "SET",
+              "/cardById/$CARD_ID/tokens",
+              {}
+            ],
+            [
+              "MOVE_CARD",
+              "$CARD_ID",
+              "$DECK_GROUP_ID",
+              0
+            ],
+            [
+              "SHUFFLE_GROUP",
+              "$DECK_GROUP_ID"
+            ],
+            [
+              "LOG",
+              "{{$GAME.playerInfo.$PLAYER.alias}} shuffled {{$CARD_NAME}} into {{$DECK_LABEL}}."
+            ]
+          ]
+        },
+        {
+          "label": "Discard Pile",
+          "hotkey": "2",
+          "code": [
+            [
+              "VAR",
+              "$DISC_CARD",
+              "$GAME.cardById.$CARD_ID"
+            ],
+            [
+              "VAR",
+              "$CARD_NAME",
+              "$DISC_CARD.sides.A.name"
+            ],
+            [
+              "SET",
+              "/cardById/$CARD_ID/rotation",
+              0
+            ],
+            [
+              "SET",
+              "/cardById/$CARD_ID/tokens",
+              {}
+            ],
+            [
+              "MOVE_CARD",
+              "$CARD_ID",
+              "$DISC_CARD.discardGroupId",
+              0
+            ],
+            [
+              "LOG",
+              "{{$GAME.playerInfo.$PLAYER.alias}} discarded {{$CARD_NAME}} to the discard pile."
             ]
           ]
         }

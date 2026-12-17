@@ -555,6 +555,170 @@
           [
             "COND",
             [
+              "EQUAL",
+              "$CARD.sides.A.set",
+              "Ninja"
+            ],
+            [
+              [
+                "SET",
+                "/cardById/$CARD_ID/owner",
+                "$PLAYER_N"
+              ],
+              [
+                "SET",
+                "/cardById/$CARD_ID/onDiscardActionList",
+                "elektraNinjaDiscardPrompt"
+              ]
+            ]
+          ],
+          [
+            "COND",
+            [
+              "OR",
+              [
+                "EQUAL",
+                "$CARD.databaseId",
+                "ba68c2c3-1614-5011-9617-6066f144f651"
+              ],
+              [
+                "EQUAL",
+                "$CARD.databaseId",
+                "baf8d3eb-ac20-5fae-bb88-72e60e7361cd"
+              ],
+              [
+                "EQUAL",
+                "$CARD.databaseId",
+                "39ef68d7-0c39-56fb-bd6f-9b26188e8df3"
+              ],
+              [
+                "AND",
+                [
+                  "EQUAL",
+                  "$CARD.sides.A.type",
+                  "Minion"
+                ],
+                [
+                  "OR",
+                  [
+                    "EQUAL",
+                    "$CARD.sides.A.name",
+                    "Aka"
+                  ],
+                  [
+                    "EQUAL",
+                    "$CARD.sides.A.name",
+                    "Hand Blademaster"
+                  ],
+                  [
+                    "EQUAL",
+                    "$CARD.sides.A.name",
+                    "Hand Archer"
+                  ]
+                ]
+              ]
+            ],
+            [
+              "SET",
+              "/cardById/$CARD_ID/onDiscardActionList",
+              "discardOrShuffleIntoDeck"
+            ]
+          ],
+          [
+            "COND",
+            [
+              "OR",
+              [
+                "EQUAL",
+                "$CARD.databaseId",
+                "09b3c96c-7510-5a35-b581-f325e8af9f5b"
+              ],
+              [
+                "AND",
+                [
+                  "EQUAL",
+                  "$CARD.sides.A.name",
+                  "Double-Cross"
+                ],
+                [
+                  "EQUAL",
+                  "$CARD.sides.A.type",
+                  "Player Side Scheme"
+                ]
+              ]
+            ],
+            [
+              [
+                "SET",
+                "/cardById/$CARD_ID/owner",
+                "$PLAYER_N"
+              ],
+              [
+                "LOG",
+                "Double-Cross Detected"
+              ],
+              [
+                "DEFINE",
+                "$DOUBLE_CROSS",
+                true
+              ]
+            ]
+          ],
+          [
+            "COND",
+            [
+              "OR",
+              [
+                "EQUAL",
+                "$CARD.databaseId",
+                "e528bde5-4ba7-5d85-96a7-0901b510dd26"
+              ],
+              [
+                "EQUAL",
+                "$CARD.databaseId",
+                "39cdcf0a-c40d-5fde-a3f1-24d442c7115c"
+              ],
+              [
+                "EQUAL",
+                "$CARD.databaseId",
+                "84e424da-70c3-5e1d-b012-595e4c0fb27e"
+              ],
+              [
+                "AND",
+                [
+                  "EQUAL",
+                  "$CARD.sides.A.type",
+                  "Treachery"
+                ],
+                [
+                  "OR",
+                  [
+                    "EQUAL",
+                    "$CARD.sides.A.name",
+                    "Backstab"
+                  ],
+                  [
+                    "EQUAL",
+                    "$CARD.sides.A.name",
+                    "Misdirect"
+                  ],
+                  [
+                    "EQUAL",
+                    "$CARD.sides.A.name",
+                    "Sabotage"
+                  ]
+                ]
+              ]
+            ],
+            [
+              "SET",
+              "/cardById/$CARD_ID/owner",
+              "$PLAYER_N"
+            ]
+          ],
+          [
+            "COND",
+            [
               "AND",
               [
                 "EQUAL",
@@ -795,6 +959,61 @@
           [
             "COND",
             [
+              "OR",
+              [
+                "EQUAL",
+                "$IDENTITY_CARD.databaseId",
+                "d5a7ad10-4622-538d-ac74-2694d1a9fe74"
+              ],
+              [
+                "EQUAL",
+                "$IDENTITY_CARD.sides.$HERO_SIDE.name",
+                "Elektra"
+              ]
+            ],
+            [
+              [
+                "SET",
+                "/groupById/{{$PLAYER_N}}Deck2/label",
+                "Ninja Deck"
+              ],
+              [
+                "SET",
+                "/groupById/{{$PLAYER_N}}Deck2/tableLabel",
+                "Ninja Deck"
+              ],
+              [
+                "SET",
+                "/groupById/{{$PLAYER_N}}Deck2/menuOptions",
+                [
+                  "LIST",
+                  {
+                    "label": "Shuffle top card into Encounter Deck",
+                    "actionList": [
+                      [
+                        "SHUFFLE_TOP_N_CARDS",
+                        "$ACTIVE_GROUP_ID",
+                        "sharedEncounterDeck",
+                        1
+                      ]
+                    ]
+                  }
+                ]
+              ],
+              [
+                "LOAD_CARDS",
+                "Ninja (Supplementary)"
+              ],
+              [
+                "DEFINE",
+                "$PLAYER_N_DECK_2_NO_DISCARD",
+                true
+              ]
+            ]
+          ],
+          [
+            "COND",
+            [
               "AND",
               [
                 "DEFINED",
@@ -846,6 +1065,139 @@
                 "DEFINE",
                 "$NEW_RECRUITS",
                 false
+              ]
+            ]
+          ],
+          [
+            "COND",
+            [
+              "DEFINED",
+              "$DOUBLE_CROSS"
+            ],
+            [
+              [
+                "LOAD_CARDS",
+                "Double-Cross [treachery bundle]"
+              ],
+              [
+                "DEFINE",
+                "$DOUBLE_CROSS",
+                null
+              ]
+            ]
+          ],
+          [
+            "VAR",
+            "$SAIS",
+            [
+              "FILTER_CARDS",
+              "$CARD",
+              [
+                "AND",
+                [
+                  "EQUAL",
+                  "$CARD.groupId",
+                  "{{$PLAYER_N}}Deck"
+                ],
+                [
+                  "EQUAL",
+                  "$CARD.sides.A.name",
+                  "Elektra's Sai"
+                ]
+              ]
+            ]
+          ],
+          [
+            "COND",
+            [
+              "AND",
+              [
+                "GREATER_EQUAL",
+                [
+                  "LENGTH",
+                  "$SAIS"
+                ],
+                2
+              ],
+              [
+                "EQUAL",
+                "$SAIS.[0].sides.A.imageUrl",
+                "$SAIS.[1].sides.A.imageUrl"
+              ]
+            ],
+            [
+              [
+                "VAR",
+                "$SAI_SWAP_ID",
+                "$SAIS.[1].id"
+              ],
+              [
+                "VAR",
+                "$SAI_0_IMG",
+                "$SAIS.[0].sides.A.imageUrl"
+              ],
+              [
+                "VAR",
+                "$SAI_1_DB",
+                "$SAIS.[1].databaseId"
+              ],
+              [
+                "COND",
+                [
+                  "EQUAL",
+                  "$SAI_0_IMG",
+                  [
+                    "POINTER",
+                    "/official/63012B.jpg"
+                  ]
+                ],
+                [
+                  [
+                    "SET",
+                    "/cardById/$SAI_SWAP_ID/sides/A/imageUrl",
+                    [
+                      "POINTER",
+                      "/official/63012A.jpg"
+                    ]
+                  ],
+                  [
+                    "COND",
+                    [
+                      "NOT_EQUAL",
+                      "$SAI_1_DB",
+                      null
+                    ],
+                    [
+                      "SET",
+                      "/cardById/$SAI_SWAP_ID/databaseId",
+                      "ef9a355e-236a-58d8-ad00-36fbca63fc45"
+                    ]
+                  ]
+                ],
+                true,
+                [
+                  [
+                    "SET",
+                    "/cardById/$SAI_SWAP_ID/sides/A/imageUrl",
+                    [
+                      "POINTER",
+                      "/official/63012B.jpg"
+                    ]
+                  ],
+                  [
+                    "COND",
+                    [
+                      "NOT_EQUAL",
+                      "$SAI_1_DB",
+                      null
+                    ],
+                    [
+                      "SET",
+                      "/cardById/$SAI_SWAP_ID/databaseId",
+                      "2e95845a-3926-5a94-960c-03125f239796"
+                    ]
+                  ]
+                ]
               ]
             ]
           ],
@@ -5020,6 +5372,121 @@
                 ]
               ],
               "$ALIAS_N"
+            ]
+          ]
+        }
+      },
+      "d5a7ad10-4622-538d-ac74-2694d1a9fe74": {
+        "ability": {
+          "B": [
+            [
+              "LOG",
+              "{{$ALIAS_N}} triggered Elektra Natchios (Ninja Training)."
+            ],
+            [
+              "SHUFFLE_TOP_N_CARDS",
+              "{{$PLAYER_N}}Deck2",
+              "sharedEncounterDeck",
+              1
+            ]
+          ]
+        }
+      },
+      "2f12d9b2-647f-5804-95f4-c5805b700c53": {
+        "ability": {
+          "A": [
+            [
+              "LOG",
+              "{{$ALIAS_N}} used Killer Blow."
+            ],
+            [
+              "SHUFFLE_TOP_N_CARDS",
+              "{{$PLAYER_N}}Deck2",
+              "sharedEncounterDeck",
+              1
+            ]
+          ]
+        }
+      },
+      "b32d369a-475a-5d78-8313-4e116dc9fa40": {
+        "ability": {
+          "A": [
+            [
+              "LOG",
+              "{{$ALIAS_N}} used Move Unseen."
+            ],
+            [
+              "SHUFFLE_TOP_N_CARDS",
+              "{{$PLAYER_N}}Deck2",
+              "sharedEncounterDeck",
+              1
+            ]
+          ]
+        }
+      },
+      "b2ceed97-1730-594a-b427-f115ee7d5ec6": {
+        "ability": {
+          "A": [
+            [
+              "VAR",
+              "$SAI_COUNT",
+              [
+                "LENGTH",
+                [
+                  "FILTER_CARDS",
+                  "$CARD",
+                  [
+                    "AND",
+                    "$CARD.inPlay",
+                    [
+                      "EQUAL",
+                      "$CARD.controller",
+                      "$PLAYER_N"
+                    ],
+                    [
+                      "EQUAL",
+                      "$CARD.sides.A.name",
+                      "Elektra's Sai"
+                    ]
+                  ]
+                ]
+              ]
+            ],
+            [
+              "LOG",
+              "{{$ALIAS_N}} used Sai Strike (counting {{$SAI_COUNT}} Elektra's Sai in play)."
+            ],
+            [
+              "SHUFFLE_TOP_N_CARDS",
+              "{{$PLAYER_N}}Deck2",
+              "sharedEncounterDeck",
+              "$SAI_COUNT"
+            ]
+          ]
+        }
+      },
+      "1b4c1bd9-4a65-5fc8-8e00-95acfd5ed370": {
+        "ability": {
+          "A": [
+            [
+              "LOG",
+              "{{$ALIAS_N}} used White Tiger."
+            ],
+            [
+              "SHUFFLE_TOP_N_CARDS",
+              "{{$PLAYER_N}}Deck2",
+              "sharedEncounterDeck",
+              1
+            ]
+          ]
+        }
+      },
+      "09b3c96c-7510-5a35-b581-f325e8af9f5b": {
+        "ability": {
+          "A": [
+            [
+              "ACTION_LIST",
+              "doubleCrossShuffleTreacheries"
             ]
           ]
         }
