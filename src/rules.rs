@@ -383,8 +383,15 @@ pub trait CardRules {
             lazy_static! {
                 static ref USES_RE: Regex =
                     Regex::new(r"Uses\s*\((?<number>\d+)\s*(?:[a-zA-Z\s]+)?counters?\)").unwrap();
+                static ref ENTERS_PLAY_USES_RE: Regex = Regex::new(
+                    r"(?i)enters play with\s+(?<number>\d+)\s+(?:[a-zA-Z\s-]+?\s+)?counters?"
+                )
+                .unwrap();
             }
-            if let Some(captures) = USES_RE.captures(rules) {
+            if let Some(captures) = USES_RE
+                .captures(rules)
+                .or_else(|| ENTERS_PLAY_USES_RE.captures(rules))
+            {
                 return captures["number"].parse::<usize>().ok();
             }
         }
@@ -645,6 +652,43 @@ mod tests {
             card_type: None,
         };
         assert_eq!(card_none.uses(), None);
+
+        let shang_chi = MockCard {
+            id: None,
+            rules: Some("Shang-Chi enters play with 10 ring counters on him.".to_string()),
+            card_type: None,
+        };
+        assert_eq!(shang_chi.uses(), Some(10));
+
+        let battery_pack = MockCard {
+            id: None,
+            rules: Some("Enters play with 2 charge counters on it.".to_string()),
+            card_type: None,
+        };
+        assert_eq!(battery_pack.uses(), Some(2));
+
+        let stilt_man = MockCard {
+            id: None,
+            rules: Some("Enters play with 2 stilt counter on him.".to_string()),
+            card_type: None,
+        };
+        assert_eq!(stilt_man.uses(), Some(2));
+
+        let criminal_enterprise = MockCard {
+            id: None,
+            rules: Some(
+                "Criminal Enterprise enters play with 2{i} infamy counters on it.".to_string(),
+            ),
+            card_type: None,
+        };
+        assert_eq!(criminal_enterprise.uses(), None);
+
+        let holding_cell = MockCard {
+            id: None,
+            rules: Some("Enters play with 2{i} lock counters on it.".to_string()),
+            card_type: None,
+        };
+        assert_eq!(holding_cell.uses(), None);
     }
 
     #[test]
