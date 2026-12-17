@@ -74,7 +74,9 @@ pub fn card_id(pack_number: &str, pack_position: &str) -> String {
     if pack_position.parse::<u32>().is_ok() {
         format!("{:0>2}{:0>3}", pack_number, pack_position)
     // cerebro uses A/B for all double sided cards, but marvelcdb does not
-    } else if pack_number == "26" && (pack_position == "2A" || pack_position == "2B") {
+    } else if (pack_number == "26" && (pack_position == "2A" || pack_position == "2B"))
+        || (pack_number == "63" && (pack_position == "12A" || pack_position == "12B"))
+    {
         format!(
             "{:0>2}{:0>3}",
             pack_number,
@@ -94,6 +96,12 @@ mod tests {
         let result: Result<Vec<Card>, _> =
             serde_json::from_str(include_str!("../fixtures/marvelcdb.json"));
         assert!(result.is_ok());
+    }
+
+    #[test]
+    fn elektras_sai_maps_to_single_marvelcdb_code() {
+        assert_eq!(card_id("63", "12A"), "63012");
+        assert_eq!(card_id("63", "12B"), "63012");
     }
 
     #[test]

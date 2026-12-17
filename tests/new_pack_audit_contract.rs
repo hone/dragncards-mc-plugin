@@ -625,9 +625,9 @@ fn inv6_send_sync_and_deterministic_purity() {
     assert_eq!(first.format_text(true), second.format_text(true));
 }
 
-// Checks INV-7: Offline corpus audit reports pack 64 (Iron Fist) clean and surfaces expected pending gaps on pack 63 (Elektra) using committed overrides and generated preBuiltDecks.json.
+// Checks INV-7 (amended by 002-elektra): Offline corpus audit reports pack 64 (Iron Fist) clean using committed overrides and generated preBuiltDecks.json (obsolete pending-Elektra assertions removed now that Pack 63 is owned by tests/elektra_contract.rs::inv3).
 #[test]
-fn inv7_offline_corpus_iron_fist_clean_and_elektra_gaps() {
+fn inv7_offline_corpus_iron_fist_clean() {
     let packs = tokio_test::block_on(cerebro::get_packs(Some(true))).unwrap();
     let sets = tokio_test::block_on(cerebro::get_sets(Some(true))).unwrap();
     let cards = tokio_test::block_on(cerebro::get_cards(Some(true))).unwrap();
@@ -650,8 +650,8 @@ fn inv7_offline_corpus_iron_fist_clean_and_elektra_gaps() {
         &AuditOptions {
             pack_query: Some("64".to_string()),
             include_cards: true,
-            overrides: overrides.clone(),
-            pre_built_decks: pre_built_decks.clone(),
+            overrides,
+            pre_built_decks,
         },
     )
     .expect("Iron Fist audit should succeed");
@@ -668,46 +668,6 @@ fn inv7_offline_corpus_iron_fist_clean_and_elektra_gaps() {
         .find(|c| c.artificial_id == "64013")
         .expect("Helpful Bystander (64013) must be present in pack 64");
     assert_eq!(bystander.hero_hand_size_modifier, Some(1));
-
-    let elektra = run_audit(
-        &packs,
-        &sets,
-        &cards,
-        &mcdb,
-        &AuditOptions {
-            pack_query: Some("63".to_string()),
-            include_cards: true,
-            overrides,
-            pre_built_decks,
-        },
-    )
-    .expect("Elektra audit should succeed");
-
-    assert!(
-        !elektra.is_clean(),
-        "expected Elektra (pack 63) to surface pending gaps"
-    );
-    assert!(elektra.findings.iter().any(|f| {
-        f.rule == AuditRule::LetteredIdAndCardBack
-            && (f.subject_id == "63012A" || f.subject_id == "63012B")
-    }));
-    assert!(elektra.findings.iter().any(|f| {
-        f.rule == AuditRule::MarvelcdbParity
-            && (f.subject_id == "63012A" || f.subject_id == "63012B")
-    }));
-    assert!(elektra
-        .findings
-        .iter()
-        .any(|f| f.rule == AuditRule::LinkedOrSpecialSet && f.subject_name == "Ninja"));
-    for linked_id in ["63035", "63036", "63037"] {
-        assert!(
-            elektra
-                .findings
-                .iter()
-                .any(|f| f.rule == AuditRule::LinkedOrSpecialSet && f.subject_id == linked_id),
-            "expected linked-or-special-set finding for Double-Cross linked card {linked_id}"
-        );
-    }
 }
 
 // Checks INV-8: Repo-local .agents/skills/pack-intake/SKILL.md defines valid YAML frontmatter, audit CLI command, overrides file, descriptive check names, 4-bucket triage table, and DragnLang primitives.

@@ -29,6 +29,7 @@ const KANG_SET_ID: Uuid = uuid!("54791d56-2ea6-4d60-a6be-33a553e653f4");
 const KINGPIN_SET_ID: Uuid = uuid!("26f062ab-0a76-4399-86b0-4195bddeb0de");
 const LABOR_SET_ID: Uuid = uuid!("ab08506a-9eb2-4b32-ab65-e4768f751e34");
 const MARAUDERS_SET_ID: Uuid = uuid!("66832cbc-fa21-4e99-ab0d-71370a6f23c3");
+const NINJA_DECK_SET_ID: Uuid = uuid!("9c9ca42f-200f-4af8-8fb1-64c3c502a421");
 const RED_SKULL_SET_ID: Uuid = uuid!("ad4f06da-bdb0-4a17-a18b-c104e55fd903");
 const SENSE_DECK_SET_ID: Uuid = uuid!("e7d39e32-d4f9-4d0d-918f-bc0fbde3944d");
 const SHIP_COMMAND_SET_ID: Uuid = uuid!("a789f0f5-d822-40f6-8e83-d8e5e27d40d2");
@@ -57,6 +58,9 @@ const INDRA_CARD_ID: &str = "49036";
 const MAGNETO_ALLY_CARD_ID: &str = "32172B";
 const THE_SLEEPER_CARD_ID: &str = "04130";
 const KANGS_DOMINION_CARD_ID: &str = "11023";
+const BACKSTAB_CARD_ID: &str = "63035";
+const MISDIRECT_CARD_ID: &str = "63036";
+const SABOTAGE_CARD_ID: &str = "63037";
 
 type PreBuiltDeckMap = IndexMap<String, dragncards::decks::PreBuiltDeck>;
 
@@ -368,59 +372,29 @@ pub async fn execute(args: DecksArgs) {
             );
         }
 
-        // Make Specialized Training Bundle
-        let specialized_training_bundle_deck = loaded_cards.iter().filter_map(|card| {
-            if [
+        // Make Out-of-Play Card Bundles
+        insert_out_of_play_bundle(
+            &mut pre_built_decks,
+            &loaded_cards,
+            &[
                 COMBAT_SPECIALIST_CARD_ID,
                 DEFENSE_SPECIALIST_CARD_ID,
                 FRONT_LINE_SPECIALIST_CARD_ID,
                 SURVEILLANCE_SPECIALIST_CARD_ID,
-            ]
-            .contains(&card.output.cerebro_id.as_str())
-            {
-                Some(dragncards::decks::Card {
-                    load_group_id: String::from("playerNOutOfPlay"),
-                    quantity: 1,
-                    database_id: card.output.database_id,
-                    _name: card.output.name.clone(),
-                })
-            } else {
-                None
-            }
-        });
-        let specialized_training_bundle_label = "Specialized Training [specialist bundle]";
-        pre_built_decks.insert(
-            specialized_training_bundle_label.to_string(),
-            PreBuiltDeck {
-                label: specialized_training_bundle_label.to_string(),
-                cards: specialized_training_bundle_deck.collect(),
-                post_load_action_list: None,
-            },
+            ],
+            "Specialized Training [specialist bundle]",
         );
-
-        // Make New Recruits Bundle
-        let new_recruits_bundle_deck = loaded_cards.iter().filter_map(|card| {
-            if [SURGE_CARD_ID, ANOLE_CARD_ID, BLING_CARD_ID, INDRA_CARD_ID]
-                .contains(&card.output.cerebro_id.as_str())
-            {
-                Some(dragncards::decks::Card {
-                    load_group_id: String::from("playerNOutOfPlay"),
-                    quantity: 1,
-                    database_id: card.output.database_id,
-                    _name: card.output.name.clone(),
-                })
-            } else {
-                None
-            }
-        });
-        let new_recruits_bundle_label = "New Recruits [ally bundle]";
-        pre_built_decks.insert(
-            new_recruits_bundle_label.to_string(),
-            PreBuiltDeck {
-                label: new_recruits_bundle_label.to_string(),
-                cards: new_recruits_bundle_deck.collect(),
-                post_load_action_list: None,
-            },
+        insert_out_of_play_bundle(
+            &mut pre_built_decks,
+            &loaded_cards,
+            &[SURGE_CARD_ID, ANOLE_CARD_ID, BLING_CARD_ID, INDRA_CARD_ID],
+            "New Recruits [ally bundle]",
+        );
+        insert_out_of_play_bundle(
+            &mut pre_built_decks,
+            &loaded_cards,
+            &[BACKSTAB_CARD_ID, MISDIRECT_CARD_ID, SABOTAGE_CARD_ID],
+            "Double-Cross [treachery bundle]",
         );
 
         // Civil War + Synthezoid Smackdown Scenario Recommends
@@ -875,22 +849,32 @@ fn process_hero_deck(
     pack: &Pack,
     marvelcdb_cards: &Vec<marvelcdb::Card>,
 ) -> Vec<dragncards::decks::Card> {
-    cards
-        .into_iter()
-        .filter_map(|ordered_card| {
+    let kept_cards: Vec<_> = cards
+        .iter()
+        .copied()
+        .filter(|ordered_card| {
             // Multi-Sided cards shouldn't be loaded twice
-            if (ordered_card.cerebro_card.id.ends_with("B")
+            !(ordered_card.cerebro_card.id.ends_with("B")
                 || ordered_card.cerebro_card.id.ends_with("C"))
-                && ![
+                || [
                     "Firecracker",
                     "Flash of Light",
                     "Photographic Reflexes",
                     "Plasmoid Energy",
                 ]
                 .contains(&ordered_card.cerebro_card.name.as_str())
-            {
-                return None;
-            }
+        })
+        .collect();
+
+    let mut marvelcdb_id_counts: HashMap<String, usize> = HashMap::new();
+    for ordered_card in &kept_cards {
+        let mc_id = marvelcdb::card_id(&pack.number, &ordered_card.printing.pack_number.0);
+        *marvelcdb_id_counts.entry(mc_id).or_insert(0) += 1;
+    }
+
+    kept_cards
+        .into_iter()
+        .map(|ordered_card| {
             let mut load_group_id =
                 dragncards::decks::default_load_group_hero(ordered_card.cerebro_card);
             // Put Permanent Cards into play
@@ -909,9 +893,19 @@ fn process_hero_deck(
                 load_group_id = "playerNOutOfPlay";
             }
 
-            let quantity = if let Some(marvelcdb_card) = marvelcdb_cards.iter().find(|card| {
-                card.code == marvelcdb::card_id(&pack.number, &ordered_card.printing.pack_number.0)
-            }) {
+            let marvelcdb_id =
+                marvelcdb::card_id(&pack.number, &ordered_card.printing.pack_number.0);
+            let quantity = if marvelcdb_id_counts.get(&marvelcdb_id).copied().unwrap_or(0) > 1 {
+                ordered_card
+                    .printing
+                    .set_number
+                    .as_ref()
+                    .map(|sn| sn.length())
+                    .unwrap_or(1)
+            } else if let Some(marvelcdb_card) = marvelcdb_cards
+                .iter()
+                .find(|card| card.code == marvelcdb_id)
+            {
                 match marvelcdb_card.deck_limit {
                     Some(limit) => std::cmp::min(marvelcdb_card.quantity, limit),
                     None => marvelcdb_card.quantity,
@@ -920,12 +914,12 @@ fn process_hero_deck(
                 println!("Missing from marvelcdb: {}", ordered_card.cerebro_card.id);
                 1
             };
-            Some(dragncards::decks::Card {
+            dragncards::decks::Card {
                 load_group_id: load_group_id.to_string(),
                 quantity,
                 database_id: ordered_card.dragn_card.database_id,
                 _name: ordered_card.cerebro_card.name.clone(),
-            })
+            }
         })
         .collect()
 }
@@ -974,7 +968,10 @@ fn process_sets_by_packs(
                         SetType::Supplementary => {
                             if set.id == WEATHER_SET_ID {
                                 Some("playerNPlay1")
-                            } else if set.id == INVOCATION_SET_ID || set.id == SENSE_DECK_SET_ID {
+                            } else if set.id == INVOCATION_SET_ID
+                                || set.id == SENSE_DECK_SET_ID
+                                || set.id == NINJA_DECK_SET_ID
+                            {
                                 Some("playerNDeck2")
                             } else if [GIFT_SET_ID, LABOR_SET_ID].contains(&set.id) {
                                 Some("playerNOutOfPlay")
@@ -1222,6 +1219,38 @@ fn process_recommends_modular_sets(pre_built_decks: &mut PreBuiltDeckMap, sets: 
             );
         }
     }
+}
+
+fn insert_out_of_play_bundle(
+    pre_built_decks: &mut PreBuiltDeckMap,
+    loaded_cards: &[common::LoadedCard],
+    card_ids: &[&str],
+    label: &str,
+) {
+    let cards = loaded_cards
+        .iter()
+        .filter_map(|card| {
+            if card_ids.contains(&card.output.cerebro_id.as_str()) {
+                Some(dragncards::decks::Card {
+                    load_group_id: String::from("playerNOutOfPlay"),
+                    quantity: 1,
+                    database_id: card.output.database_id,
+                    _name: card.output.name.clone(),
+                })
+            } else {
+                None
+            }
+        })
+        .collect();
+
+    pre_built_decks.insert(
+        label.to_string(),
+        PreBuiltDeck {
+            label: label.to_string(),
+            cards,
+            post_load_action_list: None,
+        },
+    );
 }
 
 fn set_label(set: &Set) -> String {

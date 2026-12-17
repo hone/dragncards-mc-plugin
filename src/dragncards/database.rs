@@ -7,15 +7,24 @@ use serde::Serialize;
 use std::{collections::HashMap, fmt};
 use uuid::Uuid;
 
-const AIM_INTERFERENCE_ID_BASE: &'static str = "50184";
-const ANDROID_EFFICIENCY_ID_BASE: &'static str = "01144";
-const FIRECRACKER_ID_BASE: &'static str = "47007";
-const FLASH_OF_LIGHT_ID_BASE: &'static str = "47008";
-const PHOTOGRAPHIC_REFLEXES_ID_BASE: &'static str = "60040";
-const PLASMOID_ENERGY_ID_BASE: &'static str = "47010";
 const REDSKULL_EXPERT_CAMPAIGN_OBLIGATION_IDS: &[&str] = &["04163", "04164", "04165", "04166"];
-const SUGGESTION_ID_BASE: &'static str = "61033";
-const WAKANDA_FOREVER_ID_BASE: &'static str = "01043";
+const SINGLE_SIDED_LETTERED_ID_BASES: &[&str] = &[
+    "50184", // A.I.M. Interference
+    "01144", // Android Efficiency
+    "63012", // Elektra's Sai
+    "47007", // Firecracker
+    "47008", // Flash of Light
+    "60040", // Photographic Reflexes
+    "47010", // Plasmoid Energy
+    "61033", // Suggestion
+    "01043", // Wakanda Forever!
+];
+
+fn is_single_sided_lettered_id(code: &str) -> bool {
+    SINGLE_SIDED_LETTERED_ID_BASES
+        .iter()
+        .any(|base| code.contains(base))
+}
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -210,17 +219,7 @@ impl fmt::Display for CardBack {
 }
 
 pub fn uuid(code: &str) -> Uuid {
-    let id = if let Ok(_) = code.parse::<u32>() {
-        code
-    } else if code.contains(AIM_INTERFERENCE_ID_BASE)
-        || code.contains(ANDROID_EFFICIENCY_ID_BASE)
-        || code.contains(FIRECRACKER_ID_BASE)
-        || code.contains(FLASH_OF_LIGHT_ID_BASE)
-        || code.contains(PHOTOGRAPHIC_REFLEXES_ID_BASE)
-        || code.contains(PLASMOID_ENERGY_ID_BASE)
-        || code.contains(SUGGESTION_ID_BASE)
-        || code.contains(WAKANDA_FOREVER_ID_BASE)
-    {
+    let id = if code.parse::<u32>().is_ok() || is_single_sided_lettered_id(code) {
         code
     } else {
         let mut chars = code.chars();
@@ -277,16 +276,7 @@ fn card_back(card: &CerebroCard) -> CardBack {
     }
 
     // Wakanda Forever / single-sided multi-card sets use A/B/C in id, but are not multi-sided cards
-    if !card.id.contains(AIM_INTERFERENCE_ID_BASE)
-        && !card.id.contains(ANDROID_EFFICIENCY_ID_BASE)
-        && !card.id.contains(FIRECRACKER_ID_BASE)
-        && !card.id.contains(FLASH_OF_LIGHT_ID_BASE)
-        && !card.id.contains(PHOTOGRAPHIC_REFLEXES_ID_BASE)
-        && !card.id.contains(PLASMOID_ENERGY_ID_BASE)
-        && !card.id.contains(SUGGESTION_ID_BASE)
-        && !card.id.contains(WAKANDA_FOREVER_ID_BASE)
-        && card.id.parse::<u32>().is_err()
-    {
+    if !is_single_sided_lettered_id(&card.id) && card.id.parse::<u32>().is_err() {
         return CardBack::MultiSided;
     }
 
@@ -311,5 +301,22 @@ fn card_back(card: &CerebroCard) -> CardBack {
         | CardType::Upgrade => CardBack::Player,
         CardType::Villain => CardBack::Villain,
         _ => CardBack::Encounter,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn elektras_sai_dual_art_uuids_are_distinct() {
+        assert_eq!(
+            uuid("63012A").to_string(),
+            "ef9a355e-236a-58d8-ad00-36fbca63fc45"
+        );
+        assert_eq!(
+            uuid("63012B").to_string(),
+            "2e95845a-3926-5a94-960c-03125f239796"
+        );
     }
 }
